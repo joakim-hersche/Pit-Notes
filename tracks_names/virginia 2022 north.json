@@ -1,0 +1,12 @@
+{
+  "_note": "Labels follow iRacing's own track map since 2026-11-27 (turns layer of https://members-assets.iracing.com/public/track-maps/tracks_virginia/467-virginia-2022-north/), so they match what iRacing shows; corner names are iRacing's where the map gives one. Keys (our corner numbers) and the telemetry checks in _previous_note are unchanged. iRacing's map uses the full-course numbers for the North course (T1-T17a, no T13). Matched by order, direction (telemetry) and position on a picture of the map with our apexes drawn on it: #1-#5 clear; #6 (left) = T8 (left, T9 right is 25 m on); #7 (right) sits on T14 Roller Coaster; #8 (right) lies between T16 (left) and T17 (right) and is labelled T17 by direction. Confidence: #1-#5, #7 high; #6, #8 medium. Label changes: #3 T4a -> T4, #4 T4b -> T5, #6 T9a -> T8, #7 T10 -> T14, #8 T12b -> T17.",
+  "_previous_note": "Virginia International Raceway, North Course (2.25 mi / 3.62 km, clockwise). Keys = our detected corner number; label = official turn number from VIR's own North Course map (virnow.com/?p=1520, VIR_North-Course_2018 map: T1, T2, T3, T4a, T4b, T5a, T5b, T6a, T6b, T7, T8a, T8b, T9a, T9b, T9c, T10, T11, T12a, T12b, T13, T14). The North map names no corners; 'NASCAR Bend' for T3 is from the NNJR-PCA VIR turn-by-turn guide (full course, same T1-T5 numbering). Corners matched by position (telemetry GPS map vs the official map) and direction (SteeringWheelAngle, + = left, same on 8 of 8 laps): 1 right, 2 left, 3 left, 4 right, 5 right, 6 left, 7 right, 8 right. Not detected (flat in an MX-5): T2, T5a/b, T6a/b, T8a/b, T9b/c, T11, T12a, T13, T14. Confidence: T1, T3, T4a, T4b, T7, T10 high; #6 = T9a medium (left kink at the crest between T8 and T9, could be read as T8b); #8 = T12b medium (right after the T12a left; a map label, not a measured point). Checked 2026-11-24.",
+  "1": {"label": "T1", "name": "Horse Shoe"},
+  "2": {"label": "T3", "name": "NASCAR Bend"},
+  "3": {"label": "T4"},
+  "4": {"label": "T5", "name": "Left Hook"},
+  "5": {"label": "T7", "name": "Up Hill"},
+  "6": {"label": "T8"},
+  "7": {"label": "T14", "name": "Roller Coaster"},
+  "8": {"label": "T17"}
+}

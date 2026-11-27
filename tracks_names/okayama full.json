@@ -1,0 +1,14 @@
+{
+  "_note": "Labels follow iRacing's own track map since 2026-11-27 (turns layer of https://members-assets.iracing.com/public/track-maps/tracks_okayama/166-okayama-full/), so they match what iRacing shows; corner names are iRacing's where the map gives one. Keys (our corner numbers) and the telemetry checks in _previous_note are unchanged. iRacing numbers 11 turns (T3 Moss 'S' is flat and not detected; the official circuit map has 13). Matched by order, direction and position (every corner within 0.012 of the map's turn). Label changes: #3 T5 -> T4, #4 T7 -> T5, #5 T8 -> T6, #6 T9 -> T7, #7 T10 -> T8, #8 T11 -> T9, #9 T12 -> T10, #10 T13 -> T11.",
+  "_previous_note": "Okayama International Circuit, Full Course. Keys = our detected corner number; label = official turn number (13-turn circuit map), name = corner name. Moss S (T3, T4) and the back-straight kink (T6) are flat out and not detected. Directions checked against telemetry 2026-11-23.",
+  "1": {"label": "T1", "name": "First Corner"},
+  "2": {"label": "T2", "name": "Williams"},
+  "3": {"label": "T4", "name": "Atwood Curve"},
+  "4": {"label": "T5", "name": "Hair Pin"},
+  "5": {"label": "T6", "name": "Revolver"},
+  "6": {"label": "T7", "name": "Piper"},
+  "7": {"label": "T8", "name": "Redman"},
+  "8": {"label": "T9", "name": "Hobbs"},
+  "9": {"label": "T10", "name": "Mike Knight Corner"},
+  "10": {"label": "T11", "name": "Last Corner"}
+}

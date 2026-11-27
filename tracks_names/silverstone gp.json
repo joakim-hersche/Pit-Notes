@@ -1,0 +1,25 @@
+{
+  "_note": "[Legacy] Silverstone Circuit - 2008 - Grand Prix (iRacing TrackName 'silverstone gp', 5.14 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_silverstone/41-silverstone-gp/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (16 of 17 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_silverstone/41-silverstone-gp/",
+  "_confidence": "high",
+  "_tol_pct": 0.0195,
+  "_by_position": [
+    {"pct": 0.0687, "dir": "R", "label": "T1", "name": "Copse"},
+    {"pct": 0.1808, "dir": "L", "label": "T2"},
+    {"pct": 0.1922, "dir": "R", "label": "T3", "name": "Maggotts"},
+    {"pct": 0.2302, "dir": "L", "label": "T4"},
+    {"pct": 0.2574, "dir": "R", "label": "T5", "name": "Becketts"},
+    {"pct": 0.2866, "dir": "L", "label": "T6", "name": "Chapel"},
+    {"pct": 0.4699, "dir": "R", "label": "T7", "name": "Stowe"},
+    {"pct": 0.5489, "dir": "L", "label": "T8", "name": "Vale"},
+    {"pct": 0.5682, "dir": "R", "label": "T9"},
+    {"pct": 0.5954, "label": "T10", "name": "Club"},
+    {"pct": 0.7075, "dir": "L", "label": "T11", "name": "Abbey"},
+    {"pct": 0.7213, "dir": "R", "label": "T12"},
+    {"pct": 0.7703, "dir": "R", "label": "T13", "name": "Bridge"},
+    {"pct": 0.8172, "dir": "L", "label": "T14"},
+    {"pct": 0.8547, "dir": "L", "label": "T15", "name": "Brooklands Priory"},
+    {"pct": 0.8987, "dir": "R", "label": "T16", "name": "Luffield"},
+    {"pct": 0.9718, "dir": "R", "label": "T17", "name": "Woodcote"}
+  ]
+}

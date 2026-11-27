@@ -1,0 +1,19 @@
+{
+  "_note": "WeatherTech Raceway at Laguna Seca - 2026 (iRacing TrackName 'lagunaseca 2026', 3.602 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_lagunaseca/586-lagunaseca-2026/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (11 of 11 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_lagunaseca/586-lagunaseca-2026/",
+  "_confidence": "high",
+  "_tol_pct": 0.0278,
+  "_by_position": [
+    {"pct": 0.0587, "dir": "L", "label": "T1"},
+    {"pct": 0.1309, "dir": "L", "label": "T2", "name": "Andretti Hairpin"},
+    {"pct": 0.2189, "dir": "R", "label": "T3"},
+    {"pct": 0.2971, "dir": "R", "label": "T4"},
+    {"pct": 0.4318, "dir": "L", "label": "T5"},
+    {"pct": 0.541, "dir": "L", "label": "T6"},
+    {"pct": 0.66, "dir": "R", "label": "T7"},
+    {"pct": 0.7012, "dir": "R", "label": "T8", "name": "The Corkscrew"},
+    {"pct": 0.7708, "dir": "L", "label": "T9", "name": "Rainey Curve"},
+    {"pct": 0.8316, "dir": "R", "label": "T10"},
+    {"pct": 0.9115, "dir": "L", "label": "T11"}
+  ]
+}

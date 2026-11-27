@@ -1,0 +1,17 @@
+{
+  "_note": "Labels follow iRacing's own track map since 2026-11-27 (turns layer of https://members-assets.iracing.com/public/track-maps/tracks_silverstone_2019/342-silverstone-2019-international/): T1 Abbey, T2 Farm Curve, T3 Village, T4 The Loop, T5 Chapel, T6 Stowe, T7 Vale, T8 (unnamed), T9 Club. iRacing calls the two link corners The Loop and Chapel. Positions (pct, dir) are unchanged from the telemetry check in _previous_note. Label changes: 0.3487 Link L -> T4, 0.3916 Link R -> T5, 0.7145 T15 -> T6, 0.7547 T15 -> T6, 0.8868 T16 -> T7, 0.906 T17 -> T8, 0.9358 T18 -> T9.",
+  "_previous_note": "Silverstone Circuit, International layout as in iRacing 'Silverstone Circuit - International' (2019 scan; TrackName 'silverstone 2019 international', TrackLength 2.9365 km). Route, from the user's Hyundai Veloster N TCR telemetry 2026-11-27 (files 14-36-57 with one complete lap plus parts of two more, and 14-45-31; GPS matched to OpenStreetMap's named raceway ways, every bend within 1-12 m of its way): start on the Hamilton Straight (International pit lane), Abbey (R), Farm (L), Village (R), then a link south-east instead of The Loop: a left and a right onto the Hangar Straight (OSM: unnamed ways), Stowe (R), Vale (L), Club (R, two apexes) back onto the Hamilton Straight. Directions from SteeringWheelAngle (+ = left) and yaw rate, the same on all 4 passes. Labels: no turn-by-turn numbering for the International layout was found (Wikipedia gives only 'Turns: 10'; silverstone.co.uk's circuit page was not reachable), so corners shared with the Grand Prix circuit keep their official GP numbers and names (Wikipedia 'A lap in a Formula One car': Abbey 1, Farm 2, Village 3, Stowe 15, Vale 16, Club 17-18) and the two link corners, which the GP circuit does not use, are labelled 'Link L' / 'Link R'. pct = iRacing LapDistPct of the apex corners.detect finds on that lap (speed minimum or kink), checked against the curvature apexes of all passes (within 0.01). The kink detection reports at 0.755 (Stowe's exit, lateral g) is labelled T15 'Stowe (exit)' so it never shows an automatic number between GP numbers. Confidence: route, names and directions high; numbers T1-T3 and T15-T18 high (GP numbering); link labels are our own (low: if Silverstone numbers the International separately, they would be T4/T5); positions high, but the only complete lap was not valid, so the template's apexes may move a little (_tol_pct 0.012 = 35 m).",
+  "_tol_pct": 0.012,
+  "_by_position": [
+    {"pct": 0.1321, "dir": "R", "label": "T1", "name": "Abbey"},
+    {"pct": 0.2288, "dir": "L", "label": "T2", "name": "Farm Curve"},
+    {"pct": 0.2874, "dir": "R", "label": "T3", "name": "Village"},
+    {"pct": 0.3487, "dir": "L", "label": "T4", "name": "The Loop"},
+    {"pct": 0.3916, "dir": "R", "label": "T5", "name": "Chapel"},
+    {"pct": 0.7145, "dir": "R", "label": "T6", "name": "Stowe"},
+    {"pct": 0.7547, "dir": "R", "label": "T6", "name": "Stowe (exit)"},
+    {"pct": 0.8868, "dir": "L", "label": "T7", "name": "Vale"},
+    {"pct": 0.906, "dir": "R", "label": "T8"},
+    {"pct": 0.9358, "dir": "R", "label": "T9", "name": "Club"}
+  ]
+}

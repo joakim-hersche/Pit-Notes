@@ -1,0 +1,25 @@
+{
+  "_note": "Sebring International Raceway - International (iRacing TrackName 'sebring international', 6.019 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_sebring/95-sebring-international/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (14 of 17 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_sebring/95-sebring-international/",
+  "_confidence": "high",
+  "_tol_pct": 0.0166,
+  "_by_position": [
+    {"pct": 0.0841, "dir": "L", "label": "T1", "name": "Gendebien"},
+    {"pct": 0.1377, "dir": "R", "label": "T2"},
+    {"pct": 0.1573, "dir": "L", "label": "T3"},
+    {"pct": 0.1685, "dir": "R", "label": "T4"},
+    {"pct": 0.187, "dir": "L", "label": "T5"},
+    {"pct": 0.2434, "label": "T6", "name": "Big Bend"},
+    {"pct": 0.3327, "dir": "R", "label": "T7", "name": "Hairpin"},
+    {"pct": 0.3866, "label": "T8", "name": "Fangio"},
+    {"pct": 0.4133, "dir": "L", "label": "T9"},
+    {"pct": 0.4729, "dir": "R", "label": "T10", "name": "Cunningham"},
+    {"pct": 0.5069, "label": "T11", "name": "Collier"},
+    {"pct": 0.5282, "dir": "R", "label": "T12"},
+    {"pct": 0.5566, "dir": "R", "label": "T13", "name": "Tower"},
+    {"pct": 0.6277, "dir": "L", "label": "T14", "name": "Bishop"},
+    {"pct": 0.6893, "dir": "R", "label": "T15"},
+    {"pct": 0.731, "dir": "R", "label": "T16", "name": "Le Mans"},
+    {"pct": 0.9317, "dir": "R", "label": "T17", "name": "Sunset Bend"}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "_note": "Charlotte Motor Speedway - Infield Road Course Long (iRacing TrackName 'charlotte 2025 legendsrclong', 2.414 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_charlotte/551-charlotte-2025-legendsrclong/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (5 of 17 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). The numbering does not start right after the S/F line on this layout (turn 1 comes later in the lap). Confidence: low (checks: inv1, wraps, snapped5/17).",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_charlotte/551-charlotte-2025-legendsrclong/",
+  "_confidence": "low",
+  "_tol_pct": 0.035,
+  "_by_position": [
+    {"pct": 0.0568, "dir": "R", "label": "T1"},
+    {"pct": 0.0639, "label": "T2"},
+    {"pct": 0.1654, "label": "T3"},
+    {"pct": 0.2236, "label": "T4"},
+    {"pct": 0.3025, "label": "T5"},
+    {"pct": 0.3628, "label": "T6"},
+    {"pct": 0.4346, "label": "T7"},
+    {"pct": 0.4865, "label": "T8"},
+    {"pct": 0.5226, "label": "T9"},
+    {"pct": 0.58, "label": "T10"},
+    {"pct": 0.6306, "label": "T11"},
+    {"pct": 0.6777, "label": "T12"},
+    {"pct": 0.7081, "dir": "L", "label": "T2"},
+    {"pct": 0.7353, "label": "T13"},
+    {"pct": 0.7795, "dir": "R", "label": "T14"},
+    {"pct": 0.8831, "dir": "L", "label": "T15"},
+    {"pct": 0.9111, "dir": "R", "label": "T16"}
+  ]
+}

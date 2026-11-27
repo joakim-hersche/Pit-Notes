@@ -1,0 +1,52 @@
+# ---- personal / runtime data: never commit ---------------------------------------------------------------
+# the generated workbook, the lap library, coach.log
+reports/
+# race classifications recorded live (other drivers' names)
+results/
+# other drivers' laps recorded live
+others/
+goals.json
+goal_log.jsonl
+# overlay position, hotkeys, your wheel button (installer/build.ps1 writes the shipped defaults itself)
+coach_settings.json
+race_plan.json
+# your iRacing name
+my_name.txt
+*.log
+*.log.old
+.tool_sig
+# telemetry files (large, and they contain driver names)
+*.ibt
+
+# ---- generated caches (rebuilt on first use) ---------------------------------------------------------------
+# computed ideal lines
+tracks/cache/
+# track edges made from OpenStreetMap data on your PC
+tracks/osm/
+# raw OpenStreetMap responses
+tracks/osm_cache/
+__pycache__/
+*.pyc
+.ruff_cache/
+*.tmp
+
+# ---- old output / screenshots made from real or test sessions (contain driver names) ---------------------------
+sample_reports/
+devtools/*.png
+
+# ---- environments and build output --------------------------------------------------------------------------
+.venv/
+venv/
+tools/
+python/
+dist/
+build/
+*.zip
+*.exe
+
+# ---- tool settings of the editor / agent, OS files ------------------------------------------------------------
+.claude/
+Thumbs.db
+.DS_Store
+installer/private_patterns.txt
+.pit-notes-public

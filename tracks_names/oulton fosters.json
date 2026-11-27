@@ -1,0 +1,18 @@
+{
+  "_note": "Oulton Park Circuit - Fosters (iRacing TrackName 'oulton fosters', 2.672 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_oulton/181-oulton-fosters/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (10 of 10 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_oulton/181-oulton-fosters/",
+  "_confidence": "high",
+  "_tol_pct": 0.035,
+  "_by_position": [
+    {"pct": 0.1069, "dir": "R", "label": "T1", "name": "Old Hall Corner"},
+    {"pct": 0.2257, "dir": "R", "label": "T2", "name": "Denton's"},
+    {"pct": 0.2692, "dir": "L", "label": "T3", "name": "Cascades"},
+    {"pct": 0.3365, "dir": "R", "label": "T4", "name": "Foster's"},
+    {"pct": 0.4265, "dir": "R", "label": "T5", "name": "Knickerbrook"},
+    {"pct": 0.5339, "dir": "L", "label": "T6", "name": "Clay Hill"},
+    {"pct": 0.6018, "dir": "L", "label": "T7", "name": "Water Tower"},
+    {"pct": 0.6883, "dir": "R", "label": "T8", "name": "Druids Corner"},
+    {"pct": 0.8744, "dir": "R", "label": "T9", "name": "Lodge Corner"},
+    {"pct": 0.9491, "dir": "L", "label": "T10", "name": "Deer Leap"}
+  ]
+}

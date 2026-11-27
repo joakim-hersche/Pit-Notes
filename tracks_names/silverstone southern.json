@@ -1,0 +1,18 @@
+{
+  "_note": "[Legacy] Silverstone Circuit - 2008 - Southern (iRacing TrackName 'silverstone southern', 3.169 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_silverstone/45-silverstone-southern/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (9 of 10 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_silverstone/45-silverstone-southern/",
+  "_confidence": "high",
+  "_tol_pct": 0.0316,
+  "_by_position": [
+    {"pct": 0.0341, "dir": "L", "label": "T1", "name": "Vale"},
+    {"pct": 0.061, "dir": "R", "label": "T2"},
+    {"pct": 0.1138, "label": "T3", "name": "Club"},
+    {"pct": 0.2472, "dir": "R", "label": "T4"},
+    {"pct": 0.2607, "dir": "L", "label": "T5"},
+    {"pct": 0.4572, "dir": "R", "label": "T6", "name": "Chapel"},
+    {"pct": 0.4675, "dir": "L", "label": "T7"},
+    {"pct": 0.5721, "dir": "R", "label": "T8", "name": "Becketts"},
+    {"pct": 0.6157, "dir": "L", "label": "T9"},
+    {"pct": 0.9065, "dir": "R", "label": "T10", "name": "Stowe"}
+  ]
+}

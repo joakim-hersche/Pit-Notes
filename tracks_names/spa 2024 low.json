@@ -1,0 +1,27 @@
+{
+  "_note": "Circuit de Spa-Francorchamps - Classic Pits (iRacing TrackName 'spa 2024 low', 7.001 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_spa/524-spa-2024-low/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (17 of 19 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). The numbering does not start right after the S/F line on this layout (turn 1 comes later in the lap). Confidence: high (checks: wraps).",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_spa/524-spa-2024-low/",
+  "_confidence": "high",
+  "_tol_pct": 0.0143,
+  "_by_position": [
+    {"pct": 0.0305, "dir": "L", "label": "T2", "name": "Eau Rouge"},
+    {"pct": 0.0475, "dir": "R", "label": "T3"},
+    {"pct": 0.064, "dir": "L", "label": "T4", "name": "Raidillon"},
+    {"pct": 0.2297, "dir": "R", "label": "T5"},
+    {"pct": 0.2369, "dir": "L", "label": "T6", "name": "Les Combes"},
+    {"pct": 0.2576, "dir": "R", "label": "T7", "name": "Malmedy"},
+    {"pct": 0.3254, "dir": "R", "label": "T8", "name": "Rivage"},
+    {"pct": 0.3542, "dir": "L", "label": "T9", "name": "No Name"},
+    {"pct": 0.4326, "dir": "L", "label": "T10", "name": "Pouhon"},
+    {"pct": 0.4504, "dir": "L", "label": "T11"},
+    {"pct": 0.5271, "dir": "R", "label": "T12", "name": "Fagnes"},
+    {"pct": 0.5492, "dir": "L", "label": "T13"},
+    {"pct": 0.5835, "dir": "R", "label": "T14"},
+    {"pct": 0.622, "dir": "R", "label": "T15", "name": "Curve Paul Frere"},
+    {"pct": 0.7225, "dir": "L", "label": "T16"},
+    {"pct": 0.7648, "dir": "L", "label": "T17", "name": "Blanchimont"},
+    {"pct": 0.8428, "dir": "R", "label": "T18", "name": "Chicane"},
+    {"pct": 0.8652, "label": "T19"},
+    {"pct": 0.9521, "label": "T1", "name": "La Source"}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "_note": "Road America - Full Course (iRacing TrackName 'roadamerica 2026 full', 6.515 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_roadamerica/596-roadamerica-2026-full/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (12 of 18 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_roadamerica/596-roadamerica-2026-full/",
+  "_confidence": "high",
+  "_tol_pct": 0.0153,
+  "_by_position": [
+    {"pct": 0.102, "dir": "R", "label": "T1"},
+    {"pct": 0.1406, "label": "T2"},
+    {"pct": 0.1764, "dir": "R", "label": "T3"},
+    {"pct": 0.2357, "label": "T3a"},
+    {"pct": 0.3074, "label": "T4", "name": "Moraine Sweep"},
+    {"pct": 0.3568, "dir": "L", "label": "T5"},
+    {"pct": 0.3998, "dir": "L", "label": "T6"},
+    {"pct": 0.4322, "dir": "R", "label": "T7", "name": "Hurry Downs"},
+    {"pct": 0.4985, "dir": "L", "label": "T8"},
+    {"pct": 0.5387, "label": "T9"},
+    {"pct": 0.5892, "label": "T10", "name": "Carousel"},
+    {"pct": 0.6582, "dir": "R", "label": "T11", "name": "Kink"},
+    {"pct": 0.7249, "dir": "L", "label": "T11a", "name": "Kettle Bottoms"},
+    {"pct": 0.7501, "label": "T11b"},
+    {"pct": 0.7879, "dir": "R", "label": "T12", "name": "Canada Corner"},
+    {"pct": 0.8174, "dir": "R", "label": "T13"},
+    {"pct": 0.8415, "dir": "L", "label": "T13a"},
+    {"pct": 0.8961, "dir": "R", "label": "T14"}
+  ]
+}

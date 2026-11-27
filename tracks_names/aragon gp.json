@@ -1,0 +1,26 @@
+{
+  "_note": "MotorLand Aragón - Grand Prix (iRacing TrackName 'aragon gp', 5.345 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_aragon/475-aragon-gp/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (17 of 18 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_aragon/475-aragon-gp/",
+  "_confidence": "high",
+  "_tol_pct": 0.0187,
+  "_by_position": [
+    {"pct": 0.059, "dir": "L", "label": "T1"},
+    {"pct": 0.1004, "dir": "R", "label": "T2"},
+    {"pct": 0.1405, "dir": "R", "label": "T3"},
+    {"pct": 0.199, "dir": "L", "label": "T4"},
+    {"pct": 0.2266, "dir": "L", "label": "T5"},
+    {"pct": 0.2602, "dir": "R", "label": "T6"},
+    {"pct": 0.3026, "dir": "R", "label": "T7"},
+    {"pct": 0.3643, "dir": "R", "label": "T8"},
+    {"pct": 0.38, "dir": "L", "label": "T9", "name": "Sacacorchos"},
+    {"pct": 0.4398, "label": "T10", "name": "Marc Márquez"},
+    {"pct": 0.4933, "dir": "L", "label": "T11"},
+    {"pct": 0.5564, "dir": "L", "label": "T12"},
+    {"pct": 0.5868, "dir": "R", "label": "T13"},
+    {"pct": 0.6264, "dir": "R", "label": "T14"},
+    {"pct": 0.6449, "dir": "L", "label": "T15"},
+    {"pct": 0.8752, "dir": "L", "label": "T16"},
+    {"pct": 0.8987, "dir": "R", "label": "T17"},
+    {"pct": 0.9355, "dir": "L", "label": "T18"}
+  ]
+}

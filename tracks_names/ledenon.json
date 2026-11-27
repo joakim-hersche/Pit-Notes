@@ -1,0 +1,14 @@
+{
+  "_note": "Labels follow iRacing's own track map since 2026-11-27 (turns layer of https://members-assets.iracing.com/public/track-maps/tracks_ledenon/489-ledenon/), so they match what iRacing shows; corner names are iRacing's where the map gives one. Keys (our corner numbers) and the telemetry checks in _previous_note are unchanged. iRacing numbers 15 turns (T1-T3 the Triple Gauche, T4 the flat right kink before the Pont, T7 La Courmelle, T15 the flat left before the line; none of those is detected). Names for T10, T12, T13 are not on iRacing's map and are kept from the earlier research. Matched by order, direction and position (within 0.02). Label changes: #2 T4 -> T5, #3 T5 -> T6, #4 T7 -> T8, #5 T8 -> T9, #6 T9 -> T10, #7 T10 -> T11, #8 T11 -> T12, #9 T12 -> T13, #10 T13 -> T14.",
+  "_previous_note": "Circuit de Ledenon (anticlockwise). Keys = our detected corner number; label = official turn number, name = corner name. Numbering follows iRacing's own description (13 corners: Triple Gauche = three lefts T1-T3, Virage du Pont T4, La Carrierasse T5, La Courmelle T6, Virage du Camion T7, Le Cavalet T8, then the left before La Servie, La Servie, the descent's right and left, La Cuvette T13); names from iRacing, caradisiac.com and acces-piste.com. Not detected: T1 and T2 (the first two lefts of the Triple Gauche, inside our T3 segment) and T6 La Courmelle (flat left). Not numbered by anyone: the flat right kink before the Pont (~610 m). Directions checked against telemetry 2026-11-23 (14 laps, every corner the same direction on every lap). Confidence: names high; numbers T9-T12 medium (no official numbered map found; a 15-turn community numbering also exists).",
+  "1": {"label": "T3", "name": "Triple Gauche"},
+  "2": {"label": "T5", "name": "Virage du Pont"},
+  "3": {"label": "T6", "name": "La Carrierasse"},
+  "4": {"label": "T8", "name": "Virage du Camion"},
+  "5": {"label": "T9", "name": "Le Cavalet"},
+  "6": {"label": "T10", "name": "Le Gauche"},
+  "7": {"label": "T11", "name": "La Servie"},
+  "8": {"label": "T12", "name": "La Descente"},
+  "9": {"label": "T13", "name": "La Descente"},
+  "10": {"label": "T14", "name": "La Cuvette"}
+}

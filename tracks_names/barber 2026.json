@@ -1,0 +1,23 @@
+{
+  "_note": "Barber Motorsports Park - default (iRacing TrackName 'barber 2026', 3.83 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_barber/585-barber-2026/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (13 of 15 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_barber/585-barber-2026/",
+  "_confidence": "high",
+  "_tol_pct": 0.0261,
+  "_by_position": [
+    {"pct": 0.0551, "dir": "L", "label": "T1"},
+    {"pct": 0.1078, "label": "T2"},
+    {"pct": 0.1312, "dir": "R", "label": "T3"},
+    {"pct": 0.1917, "dir": "R", "label": "T4"},
+    {"pct": 0.2987, "dir": "L", "label": "T5"},
+    {"pct": 0.3469, "dir": "L", "label": "T6"},
+    {"pct": 0.4476, "dir": "R", "label": "T7"},
+    {"pct": 0.4718, "dir": "L", "label": "T8"},
+    {"pct": 0.4847, "dir": "R", "label": "T9"},
+    {"pct": 0.5893, "dir": "L", "label": "T10"},
+    {"pct": 0.6046, "dir": "R", "label": "T11"},
+    {"pct": 0.7241, "dir": "L", "label": "T12"},
+    {"pct": 0.8104, "label": "T14"},
+    {"pct": 0.8721, "dir": "R", "label": "T15"},
+    {"pct": 0.914, "dir": "L", "label": "T16"}
+  ]
+}

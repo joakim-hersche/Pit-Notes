@@ -1,0 +1,17 @@
+{
+  "_note": "EchoPark Speedway (Atlanta) - Road - 2008 (iRacing TrackName 'atlanta roadcourse', 4.104 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_atlanta/51-atlanta-roadcourse/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (5 of 9 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: medium (checks: snapped5/9).",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_atlanta/51-atlanta-roadcourse/",
+  "_confidence": "medium",
+  "_tol_pct": 0.0244,
+  "_by_position": [
+    {"pct": 0.0726, "label": "T1"},
+    {"pct": 0.1888, "label": "T2"},
+    {"pct": 0.2175, "dir": "R", "label": "T3"},
+    {"pct": 0.3475, "dir": "R", "label": "T4"},
+    {"pct": 0.3589, "dir": "L", "label": "T5"},
+    {"pct": 0.3889, "dir": "R", "label": "T6"},
+    {"pct": 0.4392, "dir": "L", "label": "T7"},
+    {"pct": 0.5324, "label": "T8"},
+    {"pct": 0.8396, "label": "T9"}
+  ]
+}

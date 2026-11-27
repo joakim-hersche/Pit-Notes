@@ -1,0 +1,21 @@
+{
+  "_note": "Circuito de Jerez - Ángel Nieto - Moto (iRacing TrackName 'jerez moto', 4.422 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_jerez/474-jerez-moto/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (12 of 13 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_jerez/474-jerez-moto/",
+  "_confidence": "high",
+  "_tol_pct": 0.0226,
+  "_by_position": [
+    {"pct": 0.0621, "dir": "R", "label": "T1", "name": "Expo '92"},
+    {"pct": 0.1, "label": "T2", "name": "Michelin"},
+    {"pct": 0.156, "dir": "L", "label": "T3"},
+    {"pct": 0.2029, "dir": "L", "label": "T4"},
+    {"pct": 0.2963, "dir": "R", "label": "T5", "name": "Sito Pons"},
+    {"pct": 0.4765, "dir": "R", "label": "T6", "name": "Dry Sack"},
+    {"pct": 0.5452, "dir": "L", "label": "T7"},
+    {"pct": 0.5952, "dir": "L", "label": "T8", "name": "Aspar"},
+    {"pct": 0.6784, "dir": "R", "label": "T9", "name": "Ángel Nieto"},
+    {"pct": 0.7188, "dir": "R", "label": "T10", "name": "Peluqui"},
+    {"pct": 0.7981, "dir": "R", "label": "T11", "name": "Àlex Crivillé"},
+    {"pct": 0.839, "dir": "R", "label": "T12", "name": "Ferrari"},
+    {"pct": 0.9107, "dir": "L", "label": "T13", "name": "Lorenzo"}
+  ]
+}

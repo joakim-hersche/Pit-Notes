@@ -1,0 +1,18 @@
+{
+  "_note": "Circuit Zolder - Alternate (iRacing TrackName 'zolder alt', 4.01 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_zolder/200-zolder-alt/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (9 of 10 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_zolder/200-zolder-alt/",
+  "_confidence": "high",
+  "_tol_pct": 0.0249,
+  "_by_position": [
+    {"pct": 0.0775, "dir": "L", "label": "T1", "name": "Earste"},
+    {"pct": 0.155, "dir": "R", "label": "T2", "name": "Sterrenwachtbocht"},
+    {"pct": 0.2149, "label": "T3", "name": "Kanaalbocht"},
+    {"pct": 0.2958, "dir": "R", "label": "T4", "name": "Lucien Bianchibocht"},
+    {"pct": 0.4508, "dir": "R", "label": "T5", "name": "Kleine Chicane"},
+    {"pct": 0.5319, "dir": "L", "label": "T6", "name": "Butte"},
+    {"pct": 0.6453, "dir": "R", "label": "T7", "name": "Terlamenbocht"},
+    {"pct": 0.7666, "dir": "R", "label": "T8", "name": "Bolderberghaarspeldbocht"},
+    {"pct": 0.8029, "dir": "R", "label": "T9", "name": "Jochen Rindtbocht"},
+    {"pct": 0.899, "dir": "L", "label": "T10", "name": "Jacky Ickxbocht"}
+  ]
+}

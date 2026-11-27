@@ -1,0 +1,20 @@
+{
+  "_note": "Oulton Park Circuit - Intl w/no Chicanes (iRacing TrackName 'oulton intnochicane', 4.332 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_oulton/185-oulton-intnochicane/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (12 of 12 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_oulton/185-oulton-intnochicane/",
+  "_confidence": "high",
+  "_tol_pct": 0.0231,
+  "_by_position": [
+    {"pct": 0.0668, "dir": "R", "label": "T1", "name": "Old Hall Corner"},
+    {"pct": 0.1407, "dir": "R", "label": "T2", "name": "Denton's"},
+    {"pct": 0.1881, "dir": "L", "label": "T3", "name": "Cascades"},
+    {"pct": 0.3118, "dir": "L", "label": "T4", "name": "Island Bend"},
+    {"pct": 0.3892, "dir": "R", "label": "T5", "name": "Shell Oils Corner"},
+    {"pct": 0.45, "dir": "R", "label": "T6"},
+    {"pct": 0.6469, "dir": "R", "label": "T7", "name": "Knickerbrook"},
+    {"pct": 0.6946, "dir": "L", "label": "T8", "name": "Clay Hill"},
+    {"pct": 0.7511, "dir": "L", "label": "T9", "name": "Water Tower"},
+    {"pct": 0.8049, "dir": "R", "label": "T10", "name": "Druids Corner"},
+    {"pct": 0.9212, "dir": "R", "label": "T11", "name": "Lodge Corner"},
+    {"pct": 0.9682, "dir": "L", "label": "T12", "name": "Deer Leap"}
+  ]
+}

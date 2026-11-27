@@ -1,0 +1,22 @@
+{
+  "_note": "Circuit Park Zandvoort - Grand Prix - 2009 (iRacing TrackName 'zandvoort grandprix', 4.299 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_zandvoort/149-zandvoort-grandprix/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (12 of 14 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_zandvoort/149-zandvoort-grandprix/",
+  "_confidence": "high",
+  "_tol_pct": 0.0233,
+  "_by_position": [
+    {"pct": 0.0988, "dir": "R", "label": "T1", "name": "Tarzanbocht"},
+    {"pct": 0.1646, "dir": "R", "label": "T2", "name": "Gerlachbocht"},
+    {"pct": 0.207, "dir": "L", "label": "T3", "name": "Hugenholtzbocht"},
+    {"pct": 0.2645, "dir": "R", "label": "T4", "name": "Hunserug"},
+    {"pct": 0.2978, "dir": "L", "label": "T5", "name": "Slotemakerbocht"},
+    {"pct": 0.3398, "dir": "R", "label": "T6"},
+    {"pct": 0.4147, "dir": "R", "label": "T7", "name": "Scheivlak"},
+    {"pct": 0.4788, "label": "T8", "name": "Mastersbocht"},
+    {"pct": 0.538, "dir": "R", "label": "T9", "name": "Bocht 9"},
+    {"pct": 0.5967, "dir": "L", "label": "T10", "name": "CM.com bocht"},
+    {"pct": 0.7295, "dir": "R", "label": "T11", "name": "Hans Ernst chicane"},
+    {"pct": 0.7408, "dir": "L", "label": "T12"},
+    {"pct": 0.8169, "dir": "R", "label": "T13", "name": "Bocht 13"},
+    {"pct": 0.889, "label": "T14", "name": "Arie Luyendykbocht"}
+  ]
+}

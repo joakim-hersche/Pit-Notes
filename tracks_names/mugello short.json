@@ -1,0 +1,15 @@
+{
+  "_note": "Autodromo Internazionale del Mugello - Short (iRacing TrackName 'mugello short', 2.279 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_mugello/499-mugello-short/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (7 of 7 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_mugello/499-mugello-short/",
+  "_confidence": "high",
+  "_tol_pct": 0.035,
+  "_by_position": [
+    {"pct": 0.2805, "dir": "R", "label": "T1", "name": "San Donato"},
+    {"pct": 0.3644, "dir": "L", "label": "T2", "name": "Luco"},
+    {"pct": 0.4093, "dir": "R", "label": "T3", "name": "PoggioSecco"},
+    {"pct": 0.5712, "dir": "L", "label": "T4", "name": "Materassi"},
+    {"pct": 0.6144, "dir": "R", "label": "T5", "name": "BorgoSan Loreenzo"},
+    {"pct": 0.7415, "dir": "R", "label": "T6", "name": "Casanova"},
+    {"pct": 0.8288, "dir": "R", "label": "T7"}
+  ]
+}

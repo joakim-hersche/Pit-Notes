@@ -1,0 +1,29 @@
+{
+  "_note": "Hockenheimring Baden-Württemberg - Porsche Experience Center - Handling (iRacing TrackName 'hockenheim pec pechandling', 2.623 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_hockenheim/431-hockenheim-pec-pechandling/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track shape, thinned to a centreline (trace incomplete), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (4 of 21 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). The numbering does not start right after the S/F line on this layout (turn 1 comes later in the lap). Confidence: low (checks: inv1, wraps, sf-nearest, skeleton-incomplete, snapped4/21).",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_hockenheim/431-hockenheim-pec-pechandling/",
+  "_confidence": "low",
+  "_tol_pct": 0.035,
+  "_by_position": [
+    {"pct": 0.0733, "label": "T6"},
+    {"pct": 0.0965, "label": "T7"},
+    {"pct": 0.1396, "label": "T8"},
+    {"pct": 0.1817, "label": "T9"},
+    {"pct": 0.2074, "label": "T11"},
+    {"pct": 0.246, "label": "T11"},
+    {"pct": 0.3589, "label": "T12"},
+    {"pct": 0.3817, "label": "T13"},
+    {"pct": 0.4238, "label": "T14"},
+    {"pct": 0.4431, "label": "T15"},
+    {"pct": 0.4668, "label": "T16"},
+    {"pct": 0.4886, "label": "T17"},
+    {"pct": 0.5272, "label": "T18"},
+    {"pct": 0.5401, "label": "T19"},
+    {"pct": 0.5579, "label": "T20"},
+    {"pct": 0.5911, "label": "T21"},
+    {"pct": 0.7624, "label": "T5"},
+    {"pct": 0.7668, "dir": "R", "label": "T1"},
+    {"pct": 0.8059, "dir": "L", "label": "T2"},
+    {"pct": 0.8307, "dir": "R", "label": "T3"},
+    {"pct": 0.8733, "dir": "L", "label": "T4"}
+  ]
+}

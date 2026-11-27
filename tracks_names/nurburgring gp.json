@@ -1,0 +1,24 @@
+{
+  "_note": "Labels and names follow iRacing's own track map since 2026-11-27 (turns layer of https://members-assets.iracing.com/public/track-maps/tracks_nurburgring_gp/250-nurburgring-gp/): 16 turns, current sponsor names as iRacing shows them. Positions of the 15 earlier entries are kept (_previous_note); iRacing's T5 (a right after the Mercedes/AMG Arena, not in the earlier list) is added at its map position minus the median offset between map and these entries (0.008). 'dir' from the map geometry. Still not checked against an iRacing lap. Label changes: 0.327 T5 -> T6, 0.361 T6 -> T7, 0.4821 T7 -> T8, 0.5569 T8 -> T9, 0.5807 T9 -> T10, 0.6652 T10 -> T11, 0.7057 T11 -> T12, 0.7916 T12 -> T13, 0.8849 T13 -> T14, 0.8964 T14 -> T15, 0.9389 T15 -> T16.",
+  "_previous_note": "Nuerburgring Grand-Prix-Strecke, iRacing 'Grand Prix' layout (TrackName 'nurburgring gp' = filepath nurburgring\\gp in iRacing's support article 'Filepath for active iRacing tracks'; 5.148 km, clockwise). Not driven yet: names by lap position. Turn numbers 1-15 as in Coach Dave Academy's Nuerburgring GP track guide (matches Wikipedia: 15 turns since 2002, 'Audi S' = turns 8 and 9, renamed Michael-Schumacher-S); names are sponsor names that change over time: T1 Castrol-S (also 'Haug-Haken'; Yokohama-S on some maps), T2-T4 Mercedes-Arena, T5 Valvoline-Kurve, T6 Ford-Kurve, T7 Dunlop-Kehre (OSM now: Goodyear-Kehre), T8-T9 (Michael-)Schumacher-S, T10 Kumho-Kurve, T11 Bit-Kurve, T12 unnamed in the sources used, T13-T14 Veedol-Schikane (formerly NGK-Schikane), T15 Coca-Cola-Kurve. Apex positions: curvature peaks of the TUM centerline tracks/Nuerburgring.csv (5144 m, runs in race direction, starts on the pit straight). The start/finish line is set 230 m before the CSV start, from CrewChief's community landmark data for the GP layout in other sims (rF2/ACC/R3E/PCARS: corner zones are on average 200-245 m later than the CSV apexes), so pct can be off by about +-30 m (0.006). iRacing 'Grand Prix w/out Arena' (gpshort) and the Sprint/Muellenbach layouts are NOT covered (different positions). 'nurburgring gpnochicane' (BES/WEC) is matched as well: same layout per its name without a chicane; T13/T14 may then find no corner. Confidence: numbering and directions high; names medium (sponsor names); positions medium. Written 2026-11-24, not checked against an iRacing lap yet.",
+  "_match": ["nurburgring gpnochicane"],
+  "_tol_pct": 0.012,
+  "_by_position": [
+    {"pct": 0.1229, "dir": "R", "label": "T1", "name": "YOKOHAMA-Kurve"},
+    {"pct": 0.1598, "dir": "L", "label": "T2", "name": "AMG Arena"},
+    {"pct": 0.2119, "dir": "L", "label": "T3"},
+    {"pct": 0.2307, "dir": "R", "label": "T4"},
+    {"pct": 0.2791, "dir": "R", "label": "T5"},
+    {"pct": 0.327, "dir": "L", "label": "T6"},
+    {"pct": 0.361, "dir": "R", "label": "T7"},
+    {"pct": 0.4821, "dir": "R", "label": "T8", "name": "Goodyear-Kehre"},
+    {"pct": 0.5569, "dir": "L", "label": "T9", "name": "Michael-Schumacher-S"},
+    {"pct": 0.5807, "dir": "R", "label": "T10"},
+    {"pct": 0.6652, "dir": "L", "label": "T11", "name": "RAVENOL-Kurve"},
+    {"pct": 0.7057, "dir": "R", "label": "T12", "name": "BILSTEIN-Kurve"},
+    {"pct": 0.7916, "dir": "R", "label": "T13", "name": "ADVAN-Bogen"},
+    {"pct": 0.8849, "dir": "L", "label": "T14"},
+    {"pct": 0.8964, "dir": "R", "label": "T15", "name": "Veedol-Schikane"},
+    {"pct": 0.9389, "dir": "R", "label": "T16", "name": "Hyundai N Kurve"}
+  ]
+}

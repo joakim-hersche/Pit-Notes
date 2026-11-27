@@ -1,0 +1,30 @@
+{
+  "_note": "Shell V-Power Motorsport Park at The Bend - East Circuit (iRacing TrackName 'thebend east', 3.93 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_thebend/542-thebend-east/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (18 of 22 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_thebend/542-thebend-east/",
+  "_confidence": "high",
+  "_tol_pct": 0.0254,
+  "_by_position": [
+    {"pct": 0.0462, "label": "T1"},
+    {"pct": 0.1057, "label": "T2"},
+    {"pct": 0.1319, "dir": "R", "label": "T3"},
+    {"pct": 0.1663, "dir": "L", "label": "T4"},
+    {"pct": 0.2503, "dir": "R", "label": "T5"},
+    {"pct": 0.266, "dir": "L", "label": "T6"},
+    {"pct": 0.3011, "dir": "R", "label": "T7"},
+    {"pct": 0.4236, "dir": "L", "label": "T8"},
+    {"pct": 0.4498, "dir": "R", "label": "T9"},
+    {"pct": 0.4974, "label": "T10"},
+    {"pct": 0.5461, "dir": "R", "label": "T11"},
+    {"pct": 0.5828, "dir": "R", "label": "T12"},
+    {"pct": 0.6005, "label": "T13"},
+    {"pct": 0.6581, "dir": "L", "label": "T14"},
+    {"pct": 0.6873, "dir": "R", "label": "T15"},
+    {"pct": 0.7217, "dir": "L", "label": "T16"},
+    {"pct": 0.7357, "dir": "R", "label": "T17"},
+    {"pct": 0.748, "dir": "L", "label": "T18"},
+    {"pct": 0.7783, "dir": "R", "label": "T19"},
+    {"pct": 0.8413, "dir": "L", "label": "T20"},
+    {"pct": 0.93, "dir": "R", "label": "T21"},
+    {"pct": 0.9638, "dir": "L", "label": "T22"}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "_note": "Misano World Circuit Marco Simoncelli - Grand Prix - Historic Reverse (iRacing TrackName 'misano historicgp', 3.219 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_misano/503-misano-historicgp/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (11 of 11 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_misano/503-misano-historicgp/",
+  "_confidence": "high",
+  "_tol_pct": 0.0311,
+  "_by_position": [
+    {"pct": 0.0873, "dir": "R", "label": "T1"},
+    {"pct": 0.1233, "dir": "R", "label": "T2"},
+    {"pct": 0.23, "dir": "L", "label": "T3", "name": "Quercia"},
+    {"pct": 0.3483, "dir": "R", "label": "T4", "name": "T"},
+    {"pct": 0.3752, "dir": "R", "label": "T5", "name": "ramonto"},
+    {"pct": 0.5778, "dir": "R", "label": "T6", "name": "Curvone"},
+    {"pct": 0.6667, "dir": "R", "label": "T7"},
+    {"pct": 0.7181, "dir": "R", "label": "T8"},
+    {"pct": 0.7809, "dir": "R", "label": "T9", "name": "Carro"},
+    {"pct": 0.8413, "dir": "L", "label": "T10"},
+    {"pct": 0.9217, "dir": "L", "label": "T11", "name": "Misano"}
+  ]
+}

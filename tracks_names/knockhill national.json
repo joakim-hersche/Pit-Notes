@@ -1,0 +1,18 @@
+{
+  "_note": "Knockhill Racing Circuit - National (iRacing TrackName 'knockhill national', 1.802 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_knockhill/425-knockhill-national/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (9 of 10 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_knockhill/425-knockhill-national/",
+  "_confidence": "high",
+  "_tol_pct": 0.035,
+  "_by_position": [
+    {"pct": 0.2206, "dir": "R", "label": "T1", "name": "Duffus Dip"},
+    {"pct": 0.2665, "dir": "L", "label": "T2"},
+    {"pct": 0.3327, "dir": "R", "label": "T3", "name": "McIntyre"},
+    {"pct": 0.4015, "dir": "R", "label": "T4", "name": "Butcher's"},
+    {"pct": 0.4541, "dir": "L", "label": "T5", "name": "Chicane"},
+    {"pct": 0.4723, "dir": "R", "label": "T6"},
+    {"pct": 0.6491, "dir": "R", "label": "T7", "name": "Clark"},
+    {"pct": 0.7898, "label": "T8"},
+    {"pct": 0.8758, "dir": "R", "label": "T9"},
+    {"pct": 0.9366, "dir": "R", "label": "T10"}
+  ]
+}

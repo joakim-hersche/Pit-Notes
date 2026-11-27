@@ -1,0 +1,65 @@
+# Builds the shareable installer zip (no personal data):  powershell -ExecutionPolicy Bypass -File installer\build.ps1 [-Public] [-Out <zip>]
+# Output: <Desktop>\Pit-Notes-Setup.zip  containing  Setup.exe, install.ps1, README.txt, app\...
+# "Pit Notes.exe" is built as a Windows program (no console); the coach runs under pythonw.exe and logs to reports\coach.log.
+# -Public: the public version (no overlays, race planner, other drivers' laps or race results). It is made from the file
+#   list installer\public_files.txt (build_public.ps1 into a temporary folder). In a copy of the project that already is the
+#   public one (no overlay.py) this is on by itself.
+param(
+    [string]$Out = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Pit-Notes-Setup.zip"),
+    [switch]$Public
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path $PSScriptRoot -Parent
+$stage = Join-Path $env:TEMP "Pit-Notes-Setup"
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+$app = Join-Path $stage "app"
+New-Item -ItemType Directory -Force $app | Out-Null
+
+$isPublicTree = -not (Test-Path (Join-Path $root "overlay.py"))
+if ($Public -and -not $isPublicTree) {
+    $pubSrc = Join-Path $env:TEMP "Pit-Notes-public-src"       # our own temporary folder: build_public.ps1 may empty it
+    & (Join-Path $PSScriptRoot "build_public.ps1") -Out $pubSrc | Out-Host
+    $root = $pubSrc
+}
+$Public = $Public -or $isPublicTree
+
+# App files only - never goals, goal log, reports, others/, my_name.txt, race plans.
+$files = @(Get-ChildItem $root -Filter *.py | ForEach-Object Name) + @(
+    "coach_ui.js", "session_template.html", "README.md", "requirements.txt", "environment.yml", "coach.ico", "THIRD_PARTY.md")
+if (-not $Public) { $files += "race_planner.html" }
+foreach ($f in $files) { Copy-Item (Join-Path $root $f) $app }
+Get-ChildItem $root -Filter "LICENSE*" -File | ForEach-Object { Copy-Item $_.FullName $app }   # the project's licence, once the owner has chosen one
+foreach ($d in "tracks", "tracks_names") { Copy-Item (Join-Path $root $d) $app -Recurse }
+Get-ChildItem $app -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+
+# Overlay defaults from my settings, minus my button box mapping.
+# (coach_settings.json is not in the repository: without it the overlay's built-in defaults apply.)
+$settings = Join-Path $root "coach_settings.json"
+if (-not $Public -and (Test-Path $settings)) {
+    $s = Get-Content $settings -Raw | ConvertFrom-Json
+    $s.PSObject.Properties.Remove("joy")
+    [IO.File]::WriteAllText((Join-Path $app "coach_settings.json"), ($s | ConvertTo-Json -Depth 5))
+}
+
+# Executables with the icon (.NET Framework compiler that ships with Windows).
+$csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$ico = Join-Path $root "coach.ico"
+& $csc /nologo /target:winexe /optimize "/win32icon:$ico" "/out:$(Join-Path $app 'Pit Notes.exe')" (Join-Path $PSScriptRoot "Launcher.cs")
+if ($LASTEXITCODE) { throw "Launcher compile failed" }
+& $csc /nologo /target:exe /optimize "/win32icon:$ico" "/out:$(Join-Path $stage 'Setup.exe')" (Join-Path $PSScriptRoot "Setup.cs")
+if ($LASTEXITCODE) { throw "Setup compile failed" }
+Copy-Item (Join-Path $PSScriptRoot "install.ps1") $stage
+Copy-Item (Join-Path $PSScriptRoot $(if ($Public) { "README-public.txt" } else { "README.txt" })) (Join-Path $stage "README.txt")
+
+# Safety net: no personal data in the package. Looks for the builder's Windows user name, a user folder path, and every
+# line of installer\private_patterns.txt (your own name etc.; not in the repository, one regular expression per line).
+$patterns = @([regex]::Escape($env:USERNAME), [regex]::Escape('C:' + [char]92 + 'Users' + [char]92))
+$extra = Join-Path $PSScriptRoot "private_patterns.txt"
+if (Test-Path $extra) { $patterns += @(Get-Content $extra | Where-Object { $_.Trim() }) }
+$bad = Get-ChildItem $stage -Recurse -File | Select-String -Pattern ($patterns -join "|") -List
+if ($bad) { throw "personal data found: $($bad.Path -join ', ')" }
+
+Remove-Item $Out -Force -ErrorAction SilentlyContinue
+if ($pubSrc) { Remove-Item $pubSrc -Recurse -Force -ErrorAction SilentlyContinue }   # our own temporary public copy
+Compress-Archive (Join-Path $stage "*") $Out
+"{0}  ({1:N1} MB){2}" -f $Out, ((Get-Item $Out).Length / 1MB), $(if ($Public) { "  [public version]" } else { "" })

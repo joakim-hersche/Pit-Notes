@@ -1,0 +1,24 @@
+{
+  "_note": "[Legacy] Silverstone Circuit - 2008 - Historical Grand Prix (iRacing TrackName 'silverstone historicgp', 5.028 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_silverstone/42-silverstone-historicgp/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (15 of 16 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_silverstone/42-silverstone-historicgp/",
+  "_confidence": "high",
+  "_tol_pct": 0.0199,
+  "_by_position": [
+    {"pct": 0.0777, "dir": "R", "label": "T1", "name": "Copse"},
+    {"pct": 0.181, "dir": "L", "label": "T2"},
+    {"pct": 0.1976, "dir": "R", "label": "T3", "name": "Maggotts"},
+    {"pct": 0.2317, "dir": "L", "label": "T4"},
+    {"pct": 0.2613, "dir": "R", "label": "T5", "name": "Becketts"},
+    {"pct": 0.2909, "dir": "L", "label": "T6", "name": "Chapel"},
+    {"pct": 0.4654, "dir": "R", "label": "T7", "name": "Stowe"},
+    {"pct": 0.5456, "dir": "L", "label": "T8", "name": "Vale"},
+    {"pct": 0.5712, "dir": "R", "label": "T9"},
+    {"pct": 0.5974, "label": "T10", "name": "Club"},
+    {"pct": 0.6921, "dir": "L", "label": "T11", "name": "Abbey"},
+    {"pct": 0.7688, "dir": "R", "label": "T12"},
+    {"pct": 0.8149, "dir": "L", "label": "T13", "name": "Brooklands Priory"},
+    {"pct": 0.8516, "dir": "L", "label": "T14", "name": "Bridge"},
+    {"pct": 0.8972, "dir": "R", "label": "T15", "name": "Luffield"},
+    {"pct": 0.9714, "dir": "R", "label": "T16", "name": "Woodcote"}
+  ]
+}

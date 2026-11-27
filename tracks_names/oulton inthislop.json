@@ -1,0 +1,22 @@
+{
+  "_note": "Oulton Park Circuit - Intl w/out Brittens (iRacing TrackName 'oulton inthislop', 4.332 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_oulton/184-oulton-inthislop/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (14 of 14 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_oulton/184-oulton-inthislop/",
+  "_confidence": "high",
+  "_tol_pct": 0.0231,
+  "_by_position": [
+    {"pct": 0.0661, "dir": "R", "label": "T1", "name": "Old Hall Corner"},
+    {"pct": 0.14, "dir": "R", "label": "T2", "name": "Denton's"},
+    {"pct": 0.178, "dir": "L", "label": "T3", "name": "Cascades"},
+    {"pct": 0.3102, "dir": "L", "label": "T4", "name": "Island Bend"},
+    {"pct": 0.3743, "dir": "R", "label": "T5", "name": "Shell Oils Corner"},
+    {"pct": 0.446, "dir": "R", "label": "T6"},
+    {"pct": 0.6025, "dir": "R", "label": "T7"},
+    {"pct": 0.6141, "dir": "L", "label": "T8", "name": "Hislop's"},
+    {"pct": 0.6426, "dir": "R", "label": "T9", "name": "Knickerbrook"},
+    {"pct": 0.695, "dir": "L", "label": "T10", "name": "Clay Hill"},
+    {"pct": 0.7524, "dir": "L", "label": "T11", "name": "Water Tower"},
+    {"pct": 0.8058, "dir": "R", "label": "T12", "name": "Druids Corner"},
+    {"pct": 0.9219, "dir": "R", "label": "T13", "name": "Lodge Corner"},
+    {"pct": 0.9683, "dir": "L", "label": "T14", "name": "Deer Leap"}
+  ]
+}

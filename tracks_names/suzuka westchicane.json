@@ -1,0 +1,18 @@
+{
+  "_note": "Suzuka International Racing Course - West w/chicane (iRacing TrackName 'suzuka westchicane', 3.467 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_suzuka/176-suzuka-westchicane/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track shape, thinned to a centreline (one outline, e.g. a figure 8 or a road under a bridge), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (10 of 10 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). The numbering does not start right after the S/F line on this layout (turn 1 comes later in the lap). Confidence: high (checks: wraps, skeleton).",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_suzuka/176-suzuka-westchicane/",
+  "_confidence": "high",
+  "_tol_pct": 0.0288,
+  "_by_position": [
+    {"pct": 0.1062, "dir": "L", "label": "T9"},
+    {"pct": 0.1749, "dir": "L", "label": "T10"},
+    {"pct": 0.4426, "dir": "L", "label": "T1"},
+    {"pct": 0.5574, "dir": "R", "label": "T2"},
+    {"pct": 0.5793, "dir": "R", "label": "T3"},
+    {"pct": 0.6714, "dir": "R", "label": "T4"},
+    {"pct": 0.7181, "dir": "R", "label": "T5"},
+    {"pct": 0.8152, "dir": "R", "label": "T6"},
+    {"pct": 0.8484, "dir": "L", "label": "T7"},
+    {"pct": 0.9207, "dir": "R", "label": "T8"}
+  ]
+}

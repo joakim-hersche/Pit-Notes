@@ -1,0 +1,28 @@
+{
+  "_note": "Circuit of the Americas - Grand Prix (iRacing TrackName 'cota gp', 5.515 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_cota/229-cota-gp/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (18 of 20 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_cota/229-cota-gp/",
+  "_confidence": "high",
+  "_tol_pct": 0.0181,
+  "_by_position": [
+    {"pct": 0.0661, "dir": "L", "label": "T1"},
+    {"pct": 0.1122, "dir": "R", "label": "T2"},
+    {"pct": 0.1592, "dir": "L", "label": "T3"},
+    {"pct": 0.1756, "dir": "R", "label": "T4"},
+    {"pct": 0.1905, "dir": "L", "label": "T5"},
+    {"pct": 0.2288, "dir": "R", "label": "T6"},
+    {"pct": 0.2558, "dir": "L", "label": "T7"},
+    {"pct": 0.2894, "dir": "R", "label": "T8"},
+    {"pct": 0.3015, "dir": "L", "label": "T9"},
+    {"pct": 0.343, "dir": "L", "label": "T10"},
+    {"pct": 0.4157, "dir": "L", "label": "T11"},
+    {"pct": 0.6336, "dir": "L", "label": "T12"},
+    {"pct": 0.6746, "dir": "R", "label": "T13"},
+    {"pct": 0.6963, "label": "T14"},
+    {"pct": 0.7112, "label": "T15"},
+    {"pct": 0.7231, "dir": "L", "label": "T16"},
+    {"pct": 0.7802, "dir": "R", "label": "T17"},
+    {"pct": 0.817, "dir": "R", "label": "T18"},
+    {"pct": 0.8588, "dir": "L", "label": "T19"},
+    {"pct": 0.9159, "dir": "L", "label": "T20"}
+  ]
+}

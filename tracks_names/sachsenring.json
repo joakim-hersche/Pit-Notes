@@ -1,0 +1,21 @@
+{
+  "_note": "Sachsenring - default (iRacing TrackName 'sachsenring', 3.637 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_sachsenring/521-sachsenring/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (12 of 13 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_sachsenring/521-sachsenring/",
+  "_confidence": "high",
+  "_tol_pct": 0.0275,
+  "_by_position": [
+    {"pct": 0.0873, "dir": "R", "label": "T1"},
+    {"pct": 0.1463, "dir": "L", "label": "T2"},
+    {"pct": 0.2006, "dir": "R", "label": "T3"},
+    {"pct": 0.2299, "dir": "L", "label": "T4"},
+    {"pct": 0.2514, "dir": "L", "label": "T5"},
+    {"pct": 0.2888, "dir": "L", "label": "T6"},
+    {"pct": 0.3585, "label": "T7"},
+    {"pct": 0.4813, "dir": "L", "label": "T8"},
+    {"pct": 0.5215, "dir": "L", "label": "T9"},
+    {"pct": 0.5713, "dir": "L", "label": "T10"},
+    {"pct": 0.6271, "dir": "R", "label": "T11"},
+    {"pct": 0.7861, "dir": "L", "label": "T12"},
+    {"pct": 0.8739, "dir": "L", "label": "T13"}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "_note": "Virginia International Raceway - Full Course (iRacing TrackName 'virginia 2022 full', 5.263 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_virginia/465-virginia-2022-full/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (16 of 20 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_virginia/465-virginia-2022-full/",
+  "_confidence": "high",
+  "_tol_pct": 0.019,
+  "_by_position": [
+    {"pct": 0.0981, "dir": "R", "label": "T1", "name": "Horse Shoe"},
+    {"pct": 0.1526, "label": "T2"},
+    {"pct": 0.1832, "dir": "L", "label": "T3", "name": "NASCAR Bend"},
+    {"pct": 0.2181, "dir": "L", "label": "T4"},
+    {"pct": 0.2338, "dir": "R", "label": "T5", "name": "Left Hook"},
+    {"pct": 0.2544, "label": "T5a"},
+    {"pct": 0.2711, "dir": "L", "label": "T6", "name": "Snake"},
+    {"pct": 0.2934, "dir": "L", "label": "T6a"},
+    {"pct": 0.4033, "dir": "R", "label": "T7"},
+    {"pct": 0.4151, "dir": "L", "label": "T8"},
+    {"pct": 0.4335, "dir": "R", "label": "T9"},
+    {"pct": 0.4763, "dir": "L", "label": "T10", "name": "South Bend"},
+    {"pct": 0.5332, "label": "T11"},
+    {"pct": 0.5571, "dir": "R", "label": "T12", "name": "Oak Tree"},
+    {"pct": 0.7921, "dir": "L", "label": "T14", "name": "Roller Coaster"},
+    {"pct": 0.8101, "dir": "R", "label": "T14a"},
+    {"pct": 0.8293, "dir": "L", "label": "T15"},
+    {"pct": 0.8611, "dir": "L", "label": "T16"},
+    {"pct": 0.8831, "dir": "R", "label": "T17"},
+    {"pct": 0.9066, "label": "T17a", "name": "Hog Pen"}
+  ]
+}

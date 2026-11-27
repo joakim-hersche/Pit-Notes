@@ -1,0 +1,17 @@
+{
+  "_note": "Willow Springs International Raceway - Big Willow (iRacing TrackName 'willow international', 4.023 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_willow/481-willow-international/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (7 of 9 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_willow/481-willow-international/",
+  "_confidence": "high",
+  "_tol_pct": 0.0249,
+  "_by_position": [
+    {"pct": 0.0974, "dir": "L", "label": "T1", "name": "Castrol Corner"},
+    {"pct": 0.2278, "dir": "R", "label": "T2", "name": "Rabbit's Ear"},
+    {"pct": 0.3614, "dir": "L", "label": "T3"},
+    {"pct": 0.4218, "dir": "R", "label": "T4", "name": "Budweiser Balcony"},
+    {"pct": 0.4995, "dir": "L", "label": "T5"},
+    {"pct": 0.559, "dir": "R", "label": "T6", "name": "Monroe Ridge"},
+    {"pct": 0.641, "label": "T7", "name": "Wing's Leg"},
+    {"pct": 0.7146, "label": "T8", "name": "The Sweeper"},
+    {"pct": 0.8692, "dir": "R", "label": "T9"}
+  ]
+}

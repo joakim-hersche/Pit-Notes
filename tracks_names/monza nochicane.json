@@ -1,0 +1,15 @@
+{
+  "_note": "Autodromo Nazionale Monza - GP without chicanes (iRacing TrackName 'monza nochicane', 5.633 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_monza/242-monza-nochicane/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track shape, thinned to a centreline (one outline, e.g. a figure 8 or a road under a bridge), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (7 of 7 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: medium (checks: sf-nearest, skeleton).",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_monza/242-monza-nochicane/",
+  "_confidence": "medium",
+  "_tol_pct": 0.0178,
+  "_by_position": [
+    {"pct": 0.2546, "dir": "R", "label": "T1", "name": "Curva Biassono"},
+    {"pct": 0.4397, "dir": "R", "label": "T2", "name": "1º Curva di Lesmo"},
+    {"pct": 0.4961, "dir": "R", "label": "T3", "name": "2º Curva di Lesmo"},
+    {"pct": 0.6817, "dir": "L", "label": "T4"},
+    {"pct": 0.7031, "dir": "R", "label": "T5"},
+    {"pct": 0.7128, "dir": "L", "label": "T6", "name": "Variante Ascari"},
+    {"pct": 0.9169, "dir": "R", "label": "T7", "name": "Curva Parabolica"}
+  ]
+}

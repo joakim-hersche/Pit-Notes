@@ -1,0 +1,14 @@
+{
+  "_note": "Circuit Park Zandvoort - Oostelijk - 2009 (iRacing TrackName 'zandvoort oostelijk', 1.448 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_zandvoort/151-zandvoort-oostelijk/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (4 of 6 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_zandvoort/151-zandvoort-oostelijk/",
+  "_confidence": "high",
+  "_tol_pct": 0.035,
+  "_by_position": [
+    {"pct": 0.0563, "label": "T1", "name": "Mastersbocht"},
+    {"pct": 0.2308, "dir": "R", "label": "T2", "name": "Bocht 9"},
+    {"pct": 0.4095, "dir": "L", "label": "T3"},
+    {"pct": 0.5452, "dir": "R", "label": "T4", "name": "CM.com bocht"},
+    {"pct": 0.6411, "label": "T5"},
+    {"pct": 0.8586, "dir": "R", "label": "T6", "name": "Scheivlak"}
+  ]
+}

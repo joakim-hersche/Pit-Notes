@@ -1,0 +1,23 @@
+{
+  "_note": "Autodromo Internazionale del Mugello - Grand Prix (iRacing TrackName 'mugello gp', 5.245 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_mugello/498-mugello-gp/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (14 of 15 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_mugello/498-mugello-gp/",
+  "_confidence": "high",
+  "_tol_pct": 0.0191,
+  "_by_position": [
+    {"pct": 0.1415, "dir": "R", "label": "T1", "name": "San Donato"},
+    {"pct": 0.182, "dir": "L", "label": "T2", "name": "Luco"},
+    {"pct": 0.2148, "dir": "R", "label": "T3", "name": "Poggio Secco"},
+    {"pct": 0.2831, "dir": "L", "label": "T4", "name": "Materassi"},
+    {"pct": 0.3054, "dir": "R", "label": "T5", "name": "Borgo San Loreenzo"},
+    {"pct": 0.3698, "dir": "R", "label": "T6", "name": "Casanova"},
+    {"pct": 0.3951, "dir": "L", "label": "T7", "name": "Savelli"},
+    {"pct": 0.4671, "dir": "R", "label": "T8", "name": "Arrabbiata 1"},
+    {"pct": 0.511, "dir": "R", "label": "T9", "name": "Arrabbiata 2"},
+    {"pct": 0.5834, "dir": "R", "label": "T10", "name": "Scarperia"},
+    {"pct": 0.6074, "dir": "L", "label": "T11", "name": "Palagio"},
+    {"pct": 0.6828, "label": "T12", "name": "Correntaio"},
+    {"pct": 0.7439, "dir": "L", "label": "T13", "name": "Biondetti 1"},
+    {"pct": 0.765, "dir": "R", "label": "T14", "name": "Biondetti 2"},
+    {"pct": 0.8644, "dir": "L", "label": "T15", "name": "Bucine"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "_note": "Mobility Resort Motegi - West (iRacing TrackName 'twinring west', 1.399 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_twinring/197-twinring-west/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (6 of 6 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_twinring/197-twinring-west/",
+  "_confidence": "high",
+  "_tol_pct": 0.035,
+  "_by_position": [
+    {"pct": 0.1848, "dir": "R", "label": "T1"},
+    {"pct": 0.2494, "dir": "R", "label": "T2"},
+    {"pct": 0.6021, "dir": "R", "label": "T3"},
+    {"pct": 0.6305, "dir": "L", "label": "T4"},
+    {"pct": 0.6912, "dir": "R", "label": "T5"},
+    {"pct": 0.7481, "dir": "R", "label": "T6"}
+  ]
+}

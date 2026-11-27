@@ -1,0 +1,20 @@
+{
+  "_note": "Thruxton Circuit - default (iRacing TrackName 'thruxton', 3.792 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_thruxton/532-thruxton/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (9 of 12 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_thruxton/532-thruxton/",
+  "_confidence": "high",
+  "_tol_pct": 0.0264,
+  "_by_position": [
+    {"pct": 0.0361, "label": "T1", "name": "Allard"},
+    {"pct": 0.1883, "dir": "R", "label": "T2", "name": "Campbell"},
+    {"pct": 0.2175, "dir": "L", "label": "T3", "name": "Cobb"},
+    {"pct": 0.2485, "dir": "R", "label": "T4", "name": "Segrave"},
+    {"pct": 0.3611, "dir": "L", "label": "T5", "name": "Noble"},
+    {"pct": 0.4785, "dir": "R", "label": "T6", "name": "Goodwood"},
+    {"pct": 0.5727, "label": "T7", "name": "Village"},
+    {"pct": 0.6877, "dir": "R", "label": "T8", "name": "Church"},
+    {"pct": 0.802, "label": "T9", "name": "Brooklands"},
+    {"pct": 0.91, "dir": "R", "label": "T10"},
+    {"pct": 0.9249, "dir": "L", "label": "T11", "name": "Club"},
+    {"pct": 0.9338, "dir": "R", "label": "T12"}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "_note": "Oulton Park Circuit - International (iRacing TrackName 'oulton international', 4.332 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_oulton/180-oulton-international/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (17 of 17 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_oulton/180-oulton-international/",
+  "_confidence": "high",
+  "_tol_pct": 0.0231,
+  "_by_position": [
+    {"pct": 0.0663, "dir": "R", "label": "T1", "name": "Old Hall Corner"},
+    {"pct": 0.1396, "dir": "R", "label": "T2", "name": "Denton's"},
+    {"pct": 0.1774, "dir": "L", "label": "T3", "name": "Cascades"},
+    {"pct": 0.3093, "dir": "L", "label": "T4", "name": "Island Bend"},
+    {"pct": 0.3745, "dir": "R", "label": "T5", "name": "Shell Oils Corner"},
+    {"pct": 0.4467, "dir": "R", "label": "T6"},
+    {"pct": 0.4723, "dir": "L", "label": "T7"},
+    {"pct": 0.4839, "dir": "R", "label": "T8", "name": "Britten's"},
+    {"pct": 0.4972, "dir": "L", "label": "T9", "name": "Hilltop"},
+    {"pct": 0.6038, "dir": "R", "label": "T10"},
+    {"pct": 0.6157, "dir": "L", "label": "T11", "name": "Hislop's"},
+    {"pct": 0.641, "dir": "R", "label": "T12", "name": "Knickerbrook"},
+    {"pct": 0.6967, "dir": "L", "label": "T13", "name": "Clay Hill"},
+    {"pct": 0.7532, "dir": "L", "label": "T14", "name": "Water Tower"},
+    {"pct": 0.8065, "dir": "R", "label": "T15", "name": "Druids Corner"},
+    {"pct": 0.9194, "dir": "R", "label": "T16", "name": "Lodge Corner"},
+    {"pct": 0.9684, "dir": "L", "label": "T17", "name": "Deer Leap"}
+  ]
+}

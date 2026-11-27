@@ -1,0 +1,26 @@
+{
+  "_note": "Sonoma Raceway - Sportscar Alt (iRacing TrackName 'sonoma 2025 sportscaralt', 4.056 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_sonoma/571-sonoma-2025-sportscaralt/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (18 of 18 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_sonoma/571-sonoma-2025-sportscaralt/",
+  "_confidence": "high",
+  "_tol_pct": 0.0247,
+  "_by_position": [
+    {"pct": 0.0307, "dir": "L", "label": "T1"},
+    {"pct": 0.0977, "dir": "R", "label": "T2"},
+    {"pct": 0.1756, "dir": "L", "label": "T3"},
+    {"pct": 0.1993, "dir": "R", "label": "T4"},
+    {"pct": 0.2458, "dir": "R", "label": "T5"},
+    {"pct": 0.2911, "dir": "R", "label": "T6"},
+    {"pct": 0.3797, "dir": "L", "label": "T7"},
+    {"pct": 0.4682, "dir": "L", "label": "T8"},
+    {"pct": 0.5293, "dir": "R", "label": "T9"},
+    {"pct": 0.5556, "dir": "R", "label": "T10"},
+    {"pct": 0.5819, "dir": "L", "label": "T11"},
+    {"pct": 0.6123, "dir": "R", "label": "T12"},
+    {"pct": 0.6452, "dir": "L", "label": "T13"},
+    {"pct": 0.6697, "dir": "R", "label": "T14"},
+    {"pct": 0.7418, "dir": "L", "label": "T15"},
+    {"pct": 0.7904, "dir": "R", "label": "T16"},
+    {"pct": 0.9009, "dir": "R", "label": "T17"},
+    {"pct": 0.9568, "dir": "L", "label": "T18"}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "_note": "Oran Park Raceway - Moto (iRacing TrackName 'oran moto', 2.607 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_oran/211-oran-moto/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track shape, thinned to a centreline (one outline, e.g. a figure 8 or a road under a bridge), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (12 of 12 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high (checks: skeleton).",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_oran/211-oran-moto/",
+  "_confidence": "high",
+  "_tol_pct": 0.035,
+  "_by_position": [
+    {"pct": 0.1727, "dir": "L", "label": "T1", "name": "The Sweeper"},
+    {"pct": 0.2241, "dir": "L", "label": "T2", "name": "Coca-Cola Corner"},
+    {"pct": 0.3497, "dir": "R", "label": "T3", "name": "Shell Corner"},
+    {"pct": 0.3954, "dir": "L", "label": "T4"},
+    {"pct": 0.4272, "dir": "R", "label": "T5", "name": "Champion Curve"},
+    {"pct": 0.5156, "dir": "R", "label": "T6", "name": "Yokohama Bridge"},
+    {"pct": 0.6097, "dir": "R", "label": "T7", "name": "Foster's Dip"},
+    {"pct": 0.635, "dir": "L", "label": "T8"},
+    {"pct": 0.6977, "dir": "L", "label": "T9", "name": "Momo Corner"},
+    {"pct": 0.7886, "dir": "R", "label": "T10", "name": "O'Brien Aluminium Dogleg"},
+    {"pct": 0.807, "dir": "L", "label": "T11"},
+    {"pct": 0.8856, "dir": "L", "label": "T12", "name": "Recaro Corner"}
+  ]
+}

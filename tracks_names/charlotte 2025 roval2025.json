@@ -1,0 +1,23 @@
+{
+  "_note": "Charlotte Motor Speedway - Roval 2025 (iRacing TrackName 'charlotte 2025 roval2025', 3.669 km). Turn numbers and names are iRacing's own: the 'turns' layer of iRacing's track map (https://members-assets.iracing.com/public/track-maps/tracks_charlotte/554-charlotte-2025-roval2025/), so they match what iRacing shows. pct = lap position from the S/F line in race direction, computed 2026-11-27 from the same map: S/F line from its start-finish layer, track from the track outline (both edges), race direction from the order of the turn numbers, each label projected onto the track and moved to the nearest bend apex of the map (12 of 15 labels had a bend within 110 m). 'dir' = turn direction from the map geometry (missing where no bend was found). Not checked against telemetry. Expected error about 50 m (compared with CrewChief's iRacing corner data on 37 layouts: median 50 m, 13-25 m where both list the same corners). Confidence: high.",
+  "_source": "https://members-assets.iracing.com/public/track-maps/tracks_charlotte/554-charlotte-2025-roval2025/",
+  "_confidence": "high",
+  "_tol_pct": 0.0273,
+  "_by_position": [
+    {"pct": 0.06, "dir": "L", "label": "T1"},
+    {"pct": 0.1222, "dir": "L", "label": "T2"},
+    {"pct": 0.1711, "dir": "R", "label": "T3"},
+    {"pct": 0.2042, "dir": "R", "label": "T4"},
+    {"pct": 0.2891, "dir": "R", "label": "T5"},
+    {"pct": 0.3539, "dir": "R", "label": "T6"},
+    {"pct": 0.4065, "dir": "L", "label": "T7"},
+    {"pct": 0.4337, "label": "T8"},
+    {"pct": 0.5068, "label": "T9"},
+    {"pct": 0.6837, "dir": "L", "label": "T10"},
+    {"pct": 0.6948, "dir": "R", "label": "T11"},
+    {"pct": 0.7219, "dir": "L", "label": "T12"},
+    {"pct": 0.8285, "label": "T13"},
+    {"pct": 0.9431, "dir": "L", "label": "T14"},
+    {"pct": 0.9711, "dir": "L", "label": "T15"}
+  ]
+}
