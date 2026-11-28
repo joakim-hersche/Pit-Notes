@@ -34,7 +34,8 @@ function Quit-Early($what, $next) {
 }
 
 function Get-IniValue([string]$txt, [string]$k) {
-    if ($txt -match "(?m)^$k=([^\r\n]*)") { return $Matches[1].Trim() }
+    # iRacing writes "key=1      ; what it does": the value is the part before the ";"
+    if ($txt -match "(?m)^$k=([^\r\n]*)") { return ($Matches[1] -split ";", 2)[0].Trim() }
     return $null
 }
 
@@ -72,9 +73,10 @@ function Restore-TelemetryIni($rec) {
     foreach ($k in $rec.changed.Keys) {
         $cur = Get-IniValue $txt $k
         $set = [string]$rec.changed[$k].set; $before = $rec.changed[$k].before
+        if ($null -ne $before) { $before = ([string]$before -split ";", 2)[0].Trim() }   # records of the first Setup versions hold the comment too
         if ($null -eq $cur) { continue }                                   # not there any more: nothing to put back
         if ($cur -ne $set) { $res.kept += $k; continue }                   # changed by someone since Setup: leave it
-        if ($null -ne $before) { $txt = $txt -replace "(?m)^$k=[^\r\n]*", "$k=$before" }
+        if ($null -ne $before) { $txt = $txt -replace "(?m)^$k=[^;\r\n]*?(?=[ \t]*(;[^\r\n]*)?\r?`$)", "$k=$before" }   # value only: the comment stays
         else { $txt = $txt -replace "(?m)^$k=[^\r\n]*(\r?\n)?", "" }
         $res.restored += $k
     }

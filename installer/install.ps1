@@ -58,9 +58,10 @@ function Set-TelemetryIni([string]$ini, [string]$recordFile) {
     }
     foreach ($k in $IniWant.Keys) {
         $v = "$($IniWant[$k])"
-        $cur = if ($txt -match "(?m)^$k=([^\r\n]*)") { $Matches[1].Trim() } else { $null }
+        # iRacing writes "key=1      ; what it does": the value is the part before the ";" and the comment stays where it is
+        $cur = if ($txt -match "(?m)^$k=([^\r\n]*)") { ($Matches[1] -split ";", 2)[0].Trim() } else { $null }
         if ($cur -eq $v) { continue }     # already on (maybe before Setup ever ran): not ours, never recorded
-        if ($null -ne $cur) { $txt = $txt -replace "(?m)^$k=[^\r\n]*", "$k=$v" }
+        if ($null -ne $cur) { $txt = $txt -replace "(?m)^$k=[^;\r\n]*?(?=[ \t]*(;[^\r\n]*)?\r?`$)", "$k=$v" }
         else { $txt = $txt -replace "(?m)^\[Misc\]\r?\n", "[Misc]`r`n$k=$v`r`n" }
         if (-not $rec.changed.Contains($k)) { $rec.changed[$k] = @{ before = $cur; set = $v } }
     }
