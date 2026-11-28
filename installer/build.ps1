@@ -1,17 +1,25 @@
-# Builds the shareable installer zip (no personal data):  powershell -ExecutionPolicy Bypass -File installer\build.ps1 [-Public] [-Out <zip>]
+# Builds the shareable installer zip (no personal data):  powershell -ExecutionPolicy Bypass -File installer\build.ps1 [-Public] [-Out <zip>] [-StageOnly <folder>]
 # Output: <Desktop>\Pit-Notes-Setup.zip  containing  Setup.exe, install.ps1, README.txt, app\...
 # "Pit Notes.exe" is built as a Windows program (no console); the coach runs under pythonw.exe and logs to reports\coach.log.
 # -Public: the public version (no overlays, race planner, other drivers' laps or race results). It is made from the file
 #   list installer\public_files.txt (build_public.ps1 into a temporary folder). In a copy of the project that already is the
 #   public one (no overlay.py) this is on by itself.
+# -StageOnly <folder>: only put the installer files into that (new or empty) folder: no zip, no personal-data scan.
+#   Used by get.ps1 (the one-line install), which builds the installer on the user's own PC from the downloaded code.
 param(
     [string]$Out = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Pit-Notes-Setup.zip"),
-    [switch]$Public
+    [switch]$Public,
+    [string]$StageOnly = ""
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 $stage = Join-Path $env:TEMP "Pit-Notes-Setup"
-Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+if ($StageOnly) {
+    $stage = [IO.Path]::GetFullPath($StageOnly)
+    if ((Test-Path $stage) -and @(Get-ChildItem $stage -Force).Count) { throw "The -StageOnly folder must be new or empty: $stage" }   # never delete a folder somebody named
+} else {
+    Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+}
 $app = Join-Path $stage "app"
 New-Item -ItemType Directory -Force $app | Out-Null
 
@@ -52,13 +60,17 @@ if ($LASTEXITCODE) { throw "Setup compile failed" }
 Copy-Item (Join-Path $PSScriptRoot "install.ps1") $stage
 Copy-Item (Join-Path $PSScriptRoot $(if ($Public) { "README-public.txt" } else { "README.txt" })) (Join-Path $stage "README.txt")
 
+if ($StageOnly) { "Installer files are in $stage"; exit 0 }
+
 # Safety net: no personal data in the package. Looks for the builder's Windows user name, a user folder path, and every
 # line of installer\private_patterns.txt (your own name etc.; not in the repository, one regular expression per line).
+# The project's own GitHub address is taken out first: it is public anyway and the one-line install (get.ps1) needs it.
+$repoSlug = "joakim-hersche/Pit-Notes"
 $patterns = @([regex]::Escape($env:USERNAME), [regex]::Escape('C:' + [char]92 + 'Users' + [char]92))
 $extra = Join-Path $PSScriptRoot "private_patterns.txt"
 if (Test-Path $extra) { $patterns += @(Get-Content $extra | Where-Object { $_.Trim() }) }
-$bad = Get-ChildItem $stage -Recurse -File | Select-String -Pattern ($patterns -join "|") -List
-if ($bad) { throw "personal data found: $($bad.Path -join ', ')" }
+$bad = Get-ChildItem $stage -Recurse -File | Where-Object { ([IO.File]::ReadAllText($_.FullName) -replace [regex]::Escape($repoSlug), "") -match ($patterns -join "|") }
+if ($bad) { throw "personal data found: $($bad.FullName -join ', ')" }
 
 Remove-Item $Out -Force -ErrorAction SilentlyContinue
 if ($pubSrc) { Remove-Item $pubSrc -Recurse -Force -ErrorAction SilentlyContinue }   # our own temporary public copy

@@ -2,7 +2,16 @@
 
 The short version is in the [README](../README.md). This page has the details for when something does not go as described.
 
+## Two ways to install
+
+- **One line in PowerShell** (README, "Way 1"). It downloads the source code from GitHub into a temporary folder, builds `Pit Notes.exe` there from `installer/Launcher.cs` with the C# compiler that is part of Windows, and runs `install.ps1`. No file comes through the browser, so there is no "Windows protected your PC" box. The temporary folder is removed when the install has finished.
+- **Setup.exe from the release zip** (README, "Way 2"). The same `install.ps1`, started by a double-click.
+
+Everything below applies to both. Where it says "start Setup again", paste the line again if you used the first way.
+
 ## If Setup does not start or stops
+
+- **The pasted line prints red text about "running scripts is disabled".** That should not happen with the line as written. Check that you pasted the whole line, including `| iex` at the end.
 
 - **"Windows protected your PC" with only a "Don't run" button.** Click the small text **More info**, then **Run anyway**. Windows shows this for any program that has no paid code-signing certificate. To check the download first, compare its SHA-256 with the one on the release page (instructions in the README).
 - **Setup says it cannot find its files.** You started `Setup.exe` from inside the zip. Right-click the zip, choose "Extract All...", and start `Setup.exe` from the new folder.

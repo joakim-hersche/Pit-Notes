@@ -12,13 +12,17 @@ param(
     [string]$Dest = (Join-Path $env:LOCALAPPDATA "iRacingCoach"),
     [string]$Name = "",       # optional, for unattended installs: written to my_name.txt (otherwise the dashboard asks)
     [switch]$Unattended,      # no questions, no shortcuts, no app.ini change, no start (used for testing)
-    [switch]$NoShortcuts
+    [switch]$NoShortcuts,
+    [switch]$Web              # started by get.ps1 (the one-line install), not by Setup.exe: only changes the wording
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $src = Join-Path $PSScriptRoot "app"
 $stepCount = 5
+# what the user starts again after a failure, used in every "what to do" line
+$again = if ($Web) { "the install line" } else { "Setup.exe" }
+$RunAgain = if ($Web) { "Paste the install line again." } else { "Run Setup.exe again." }
 
 function Step($n, $t) { Write-Host ""; Write-Host "Step $n of ${stepCount}: $t" -ForegroundColor Cyan }
 function Say($t) { Write-Host "  $t" }
@@ -26,7 +30,7 @@ function Say($t) { Write-Host "  $t" }
 function Fail($what, $next) {
     Write-Host ""; Write-Host "Setup stopped: $what" -ForegroundColor Red
     if ($next) { Write-Host "What to do: $next" -ForegroundColor Yellow }
-    Write-Host "You can run Setup.exe again at any time. It continues where it stopped and does not install anything twice."
+    Write-Host "You can run $again again at any time. It continues where it stopped and does not install anything twice."
     if (-not $Unattended) { Read-Host "Press Enter to close this window" | Out-Null }
     exit 1
 }
@@ -131,12 +135,12 @@ try {
                 Copy-Item (Get-ChildItem $tmp -Recurse -Filter uv.exe | Select-Object -First 1).FullName $uv
                 Remove-Item $zip, $tmp -Recurse -Force -ErrorAction SilentlyContinue
             } catch {
-                Fail "the download from github.com did not work ($($_.Exception.Message))." "Check your internet connection (and that a VPN or firewall is not blocking github.com), then run Setup.exe again."
+                Fail "the download from github.com did not work ($($_.Exception.Message))." "Check your internet connection (and that a VPN or firewall is not blocking github.com), then run $again again."
             }
         }
         Say "Then Python 3.12 itself (about 30 MB, also from github.com/astral-sh) ..."
         & $uv venv (Join-Path $Dest ".venv") --python 3.12 --managed-python --quiet
-        if ($LASTEXITCODE -ne 0) { Fail "Python could not be set up." "Check your internet connection, then run Setup.exe again. If it keeps failing, open an issue on the Pit Notes page and paste the lines above." }
+        if ($LASTEXITCODE -ne 0) { Fail "Python could not be set up." "Check your internet connection, then run $again again. If it keeps failing, open an issue on the Pit Notes page and paste the lines above." }
         Say "Done."
     } else {
         Step 2 "Python for Pit Notes is already there. Nothing to download."
@@ -148,10 +152,10 @@ try {
     Step 3 "Installing the add-on packages Pit Notes needs ($sizeTxt, 2-5 minutes)"
     Say "numpy, scipy, plotly and a few others, from pypi.org (the official Python package site). This can look quiet for a while."
     & $uv pip install --python $py -r (Join-Path $Dest "requirements.txt") --quiet
-    if ($LASTEXITCODE -ne 0) { Fail "the packages could not be installed." "Check your internet connection, then run Setup.exe again. If it keeps failing, open an issue on the Pit Notes page and paste the lines above." }
+    if ($LASTEXITCODE -ne 0) { Fail "the packages could not be installed." "Check your internet connection, then run $again again. If it keeps failing, open an issue on the Pit Notes page and paste the lines above." }
     Remove-Item $env:UV_CACHE_DIR -Recurse -Force -ErrorAction SilentlyContinue
     & $py -c ("import numpy, yaml, " + $(if ($hasOverlay) { "PySide6, " } else { "" }) + "irsdk")
-    if ($LASTEXITCODE -ne 0) { Fail "the check of the installed packages failed." "Run Setup.exe again. If it fails again, open an issue on the Pit Notes page and paste the lines above." }
+    if ($LASTEXITCODE -ne 0) { Fail "the check of the installed packages failed." "$RunAgain If it fails again, open an issue on the Pit Notes page and paste the lines above." }
     Say "Done. The packages work."
 
     # ---------------------------------------------------------------- iRacing name
@@ -254,4 +258,4 @@ try {
     }
     exit 0
 }
-catch { Fail "something unexpected went wrong ($($_.Exception.Message))." "Run Setup.exe again. If it happens again, open an issue on the Pit Notes page and paste this window's text." }
+catch { Fail "something unexpected went wrong ($($_.Exception.Message))." "$RunAgain If it happens again, open an issue on the Pit Notes page and paste this window's text." }

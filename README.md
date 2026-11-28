@@ -24,6 +24,21 @@ Not affiliated with or endorsed by iRacing.com Motorsport Simulations.
 
 You need Windows 10 or 11 and iRacing. It takes about 5 minutes, needs an internet connection, and does not need administrator rights.
 
+There are two ways. Both install the same thing.
+
+### Way 1: one line in PowerShell (no Windows warning)
+
+1. Press the Windows key, type `PowerShell`, press Enter. A blue window opens.
+2. Paste this line and press Enter:
+   ```
+   irm https://raw.githubusercontent.com/joakim-hersche/Pit-Notes/main/installer/get.ps1 | iex
+   ```
+3. Continue at step 5 below ("Wait while Setup works").
+
+The line downloads this page's source code, builds the small program behind the desktop icon on your own PC, and runs the same install script as Setup. Because nothing is downloaded through your browser, Windows does not show its warning box. To look before installing, type `$env:PITNOTES_LOOK_ONLY = 1` and press Enter first: the line then only downloads and builds, and shows you the folder. The script it runs is [installer/get.ps1](installer/get.ps1), about 60 lines.
+
+### Way 2: download Setup
+
 1. **Download.** On the [latest release](../../releases/latest) page, click `Pit-Notes-Setup.zip`. Your browser saves it in your Downloads folder.
 2. **Unzip it.** Open your Downloads folder, right-click `Pit-Notes-Setup.zip`, choose "Extract All...", then click "Extract". A new folder opens. (Do not start Setup from inside the zip: it will not find its files.)
 3. **Start Setup.** In the new folder, double-click `Setup` (it may show as `Setup.exe`).
