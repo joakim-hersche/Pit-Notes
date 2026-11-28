@@ -1034,8 +1034,27 @@ EMPTY_INDEX_TEMPLATE = """<!doctype html><html lang=en><head><meta charset=utf-8
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Pit Notes · Sessions</title><style>""" + _CSS + """</style></head><body><main>
 __TABS__
 <h1>Sessions</h1>
-<p class=start style="font-size:calc(var(--fs) + 2px);color:var(--fg);margin:12px 0 8px;max-width:900px"><b>No sessions yet.</b> Drive in iRacing, then get out of the car (back to the garage). Your session appears here by itself about a minute later.</p>
-<p style="margin:4px 0 12px;max-width:900px">Telemetry folder: __FOLDER__</p>
+<style>.help{max-width:900px}.help p{color:var(--fg);margin:0 0 10px}.help p.dim{color:var(--mut)}.help b{font-weight:600}</style>
+<div class=help>
+<p class=start style="font-size:calc(var(--fs) + 2px)"><b>No sessions yet.</b> Nothing is wrong: Pit Notes is waiting for your first drive.</p>
+<h2>What happens next</h2>
+<p>1. In iRacing, drive 5 or more clean laps in any session. A clean lap is a full lap at your normal pace: not an in-lap or out-lap, and no big off or spin.</p>
+<p>2. Get out of the car (back to the garage). iRacing then saves a telemetry file, its recording of your drive.</p>
+<p>3. About a minute later the session appears on this page by itself. You do not need to click anything.</p>
+<h2>Nothing after a few minutes?</h2>
+<p>Two usual causes:</p>
+<p><b>Recording is off.</b> Open the first folder below and look for files ending in .ibt with today's date. None there? Close iRacing completely, run Setup.exe again (it turns recording on), start iRacing and drive again. You can also press Alt+L in iRacing to record by hand.</p>
+<p><b>Your files are somewhere else.</b> Pit Notes looks in these folders:</p>
+<p class=dim style="margin-left:14px">__FOLDER__</p>
+<p>If your .ibt files are in another folder, copy them into the first folder above. They show up within a minute.</p>
+<h2>Pit Notes is running</h2>
+<p class=dim id=run>Checking ...</p>
+</div>
+<script>(function(){var e=document.getElementById('run');
+function off(){e.textContent='This page is a saved file, so it does not update by itself. Start Pit Notes from the desktop icon (or Start menu, Pit Notes) to see new sessions appear here.'}
+if(!/^https?:$/.test(location.protocol)){off();return}
+fetch('/api/ping').then(function(r){return r.json()}).then(function(p){
+if(p.coach)e.textContent='Pit Notes is running in the background; there is no window to close. To stop it, click Coach in the top right of this page, then Quit coach.';else off()}).catch(off)})()</script>
 </main>__COACH__</body></html>"""
 
 
@@ -1048,7 +1067,7 @@ def write_empty_index(out_dir: Path, inputs) -> Path:
     """First launch, before any session: a page instead of a 404. It carries the coach loader, so a page served by
     the coach reloads itself when the first session is built (write_index then overwrites this file)."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    page = EMPTY_INDEX_TEMPLATE.replace("__TABS__", tabs("sessions")).replace("__FOLDER__", html.escape(_folders_txt(inputs))).replace("__COACH__", coach_loader(True))
+    page = EMPTY_INDEX_TEMPLATE.replace("__TABS__", tabs("sessions")).replace("__FOLDER__", "<br>".join(html.escape(str(p)) for p in inputs) or html.escape(_folders_txt(inputs))).replace("__COACH__", coach_loader(True))
     p = out_dir / "index.html"
     p.write_text(page, encoding="utf-8")
     return p

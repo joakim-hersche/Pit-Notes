@@ -54,7 +54,7 @@ function applyDeepLink(first) {
 const DL = applyDeepLink(true);
 buildShell(); buildChips();
 recomputePair();
-if (NC) { selC = RANK[0]; cursorD = DV.cm[selC].kc * STEP; }
+if (NC) { selC = RANK[0]; try { const w = workOn(); if (w.ci >= 0) selC = w.ci; } catch (e) { console.error('workOn', e); } cursorD = DV.cm[selC].kc * STEP; }   // the corner the Next step names is the one every sheet opens on (and the default of Set as goal)
 syncHeader(); syncChips();
 let startSheet = typeof DL === 'string' ? DL : 'summary';
 if (NOREF) applyNoref(true);

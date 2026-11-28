@@ -335,6 +335,80 @@ def _rng(vals, rnd):
     return [rnd(lo), rnd(hi)]
 
 
+# ---------------------------------------------------------------- one headline per focus corner (typical laps vs your best piece)
+# Direction each metric must have (typical - best) for its headline to be true; _headline_ok() is the self-check.
+_HL_DIR = {"brake_late": -1, "brake_early": 1, "apex": -1, "thr": 1, "flat": -1, "carry": -1, "exit_thr": 1, "exit_apex": -1}
+
+
+def _r5(v: float) -> int:
+    return max(5, int(5 * round(v / 5)))
+
+
+def _typ(vals):
+    vals = [v for v in vals if v is not None]
+    return _median(vals) if vals else None
+
+
+def _full(q):
+    return q[2] - q[1] if q and q[1] is not None and q[2] is not None and q[2] >= q[1] else None
+
+
+def _headline_ok(e: dict) -> bool:
+    """The numbers printed under a headline must show the driver worse in exactly the thing it names (typical lap vs best piece)."""
+    d = _HL_DIR.get(e.get("headline_kind"))
+    t, b = e.get("typ"), e.get("best")
+    return d is not None and t is not None and b is not None and (t - b) * d > 0
+
+
+def make_headline(i, c, kink, kps, rows_prev, bkp, bprev, corners) -> dict | None:
+    """Concrete, input-level headline for one focus corner, or None (no clear cause).  Floors are noise limits: 10 m brake point,
+    3 km/h apex speed, 8 m throttle point (6 m / 2.5 km/h for the exit before a kink).  {cN} is the label of corner n, filled in by whoever
+    shows it.  A kink whose gap is not explained by lifting / lower speed in it or by a worse exit of the corner before is a slipstream:
+    returns {'slipstream': True} (not a driving loss)."""
+    n = c["n"]
+    typ_brake, typ_apex, typ_full = _typ([q[0] for q in kps]), _typ([q[3] for q in kps]), _typ([_full(q) for q in kps])
+    bb, ba, bf = bkp[0], bkp[3], _full(bkp)
+    if kink:
+        prev = corners[i - 1] if i else corners[-1]
+        slow = (ba - typ_apex) if (typ_apex is not None and ba is not None) else None
+        nb = sum(1 for q in kps if q[0] is not None)
+        if kps and slow is not None and nb * 2 >= len(kps) and slow >= 2:
+            return {"headline": "Stay flat through {c%d}" % n, "headline_kind": "flat", "typ": round(typ_apex, 1), "best": ba,
+                    "evidence": "On %d of %d recent clean laps you braked or lifted here: speed at the apex %.0f km/h on a typical lap, %.0f km/h on your best piece." % (nb, len(kps), typ_apex, ba)}
+        if slow is not None and slow >= 3:
+            return {"headline": "Carry more speed through {c%d}" % n, "headline_kind": "carry", "typ": round(typ_apex, 1), "best": ba,
+                    "evidence": "Speed at the apex: %.0f km/h on a typical lap, %.0f km/h on your best piece." % (typ_apex, ba)}
+        pf, pa = _typ([_full(q) for q in rows_prev]), _typ([q[3] for q in rows_prev])
+        bpf = _full(bprev)
+        if pf is not None and bpf is not None:
+            if pf - bpf >= 6:
+                return {"headline": "Get on full throttle about %d m sooner out of {c%d}, into the {c%d} kink" % (_r5(pf - bpf), prev["n"], n), "headline_kind": "exit_thr",
+                        "prev_n": prev["n"], "typ": round(pf, 1), "best": round(bpf, 1),
+                        "evidence": "Full throttle after the {c%d} apex: %.0f m on a typical lap, %.0f m on your best piece." % (prev["n"], pf, bpf)}
+            if pa is not None and bprev[3] is not None and bprev[3] - pa >= 2.5:
+                return {"headline": "Carry about %d km/h more through {c%d}, into the {c%d} kink" % (round(bprev[3] - pa), prev["n"], n), "headline_kind": "exit_apex",
+                        "prev_n": prev["n"], "typ": round(pa, 1), "best": round(bprev[3], 1),
+                        "evidence": "Speed at the {c%d} apex: %.0f km/h on a typical lap, %.0f km/h on your best piece." % (prev["n"], pa, bprev[3])}
+            return {"slipstream": True, "prev_n": prev["n"]}
+        return None
+    cands = []
+    if typ_brake is not None and bb is not None:
+        d = typ_brake - bb
+        if d <= -10:
+            cands.append((-d / 10, {"headline": "Brake about %d m later at {c%d}" % (_r5(-d), n), "headline_kind": "brake_late", "typ": round(typ_brake), "best": round(bb),
+                                    "evidence": "Brake point: %.0f m on a typical lap, %.0f m on your best piece (metres from the start line)." % (typ_brake, bb)}))
+        elif d >= 10:
+            cands.append((d / 10, {"headline": "Brake about %d m earlier at {c%d}" % (_r5(d), n), "headline_kind": "brake_early", "typ": round(typ_brake), "best": round(bb),
+                                   "evidence": "Brake point: %.0f m on a typical lap, %.0f m on your best piece (metres from the start line)." % (typ_brake, bb)}))
+    if typ_apex is not None and ba is not None and ba - typ_apex >= 3:
+        cands.append(((ba - typ_apex) / 3, {"headline": "Carry about %d km/h more through {c%d}" % (round(ba - typ_apex), n), "headline_kind": "apex", "typ": round(typ_apex, 1), "best": ba,
+                                           "evidence": "Speed at the apex: %.0f km/h on a typical lap, %.0f km/h on your best piece." % (typ_apex, ba)}))
+    if typ_full is not None and bf is not None and typ_full - bf >= 8:
+        cands.append(((typ_full - bf) / 8, {"headline": "Get on full throttle about %d m sooner after the {c%d} apex" % (_r5(typ_full - bf), n), "headline_kind": "thr", "typ": round(typ_full, 1), "best": round(bf, 1),
+                                           "evidence": "Full throttle after the apex: %.0f m on a typical lap, %.0f m on your best piece." % (typ_full, bf)}))
+    return max(cands, key=lambda x: x[0])[1] if cands else None
+
+
 def build_plan(sessions: list[dict], doc: dict, corners: list[dict], sig: str, kinds: list | None = None):
     """sessions = library session records of one (track, car, driver). Returns (plan dict or None, guide list).
     Focus rule (clean laps only): loss_c(session) = median(clean segment time) - best clean segment of the OTHER sessions
@@ -350,7 +424,7 @@ def build_plan(sessions: list[dict], doc: dict, corners: list[dict], sig: str, k
         tg = dict(sg["targets"])
         if tg.get("gear") is not None:
             tg["gear"] = analysis.robust_gear(tg["gear"], gc[i])
-        guide.append({"n": c["n"], "label": c["label"], "name": c.get("name"), "best_time": round(sg["time"], 3),
+        guide.append({"n": c["n"], "label": c["label"], "name": c.get("name"), "apex_m": round(c["apex_m"]), "best_time": round(sg["time"], 3),
                       "source": {"session_slug": sg["session_slug"], "lap": sg["lap"], "date": sg["date"]},
                       "targets": tg})
     data = []
@@ -380,7 +454,8 @@ def build_plan(sessions: list[dict], doc: dict, corners: list[dict], sig: str, k
     need = LOSS_NEED if n_s >= LOSS_SESSIONS else n_s
     # three best clean laps per corner (all sessions) for the target ranges
     allrows = [(l[1], l[2]) for d in data for l in d[1]]
-    foc = []
+    foc, notes, suppressed = [], [], 0
+    lapkp = {(d[0].get("slug"), row[0]): row[2] for d in data for row in d[1] if row[2]}   # kp of every clean lap: the exit of the corner before a kink, read on the best-piece lap
     for i, c in enumerate(corners):
         thr = max(LOSS_MIN_S, LOSS_SIGMA * float(sigma[i]))
         losses = [float(r[i]) for r in last]
@@ -391,7 +466,7 @@ def build_plan(sessions: list[dict], doc: dict, corners: list[dict], sig: str, k
         ratio = mean_loss / max(float(sigma[i]), 0.02)
         kink = kinds[i] == "kink"
         tg = dict(guide[i]["targets"])
-        e = {"n": c["n"], "label": c["label"], "mean_loss": round(mean_loss, 3), "loss": round(mean_loss, 3),
+        e = {"n": c["n"], "label": c["label"], "apex_m": round(c["apex_m"]), "mean_loss": round(mean_loss, 3), "loss": round(mean_loss, 3),
              "sessions_with_loss": n_loss, "n_sessions": n_s, "is_hint": is_hint, "sigma": round(float(sigma[i]), 3),
              "ratio": round(ratio, 2), "kink": kink}
         if c.get("name"):
@@ -409,6 +484,27 @@ def build_plan(sessions: list[dict], doc: dict, corners: list[dict], sig: str, k
                                                        lambda v: int(5 * round(v / 5)))}
             tg["apex_to_brake_m"] = (round(c["apex_m"] - tg["brake_m"], 0) if tg.get("brake_m") is not None else None)
         e["targets"] = tg
+        # ONE headline per focus corner, decided from what repeats over the recent sessions; the plan page and the workbook's Next step print it verbatim
+        kps = [row[2][i] for k in idx for row in data[k][1] if row[2] and row[2][i]]
+        sgi = segs[str(c["n"])]
+        bkp = (list(sgi.get("kp") or []) + [None] * 5)[:5]
+        pi_ = (i - 1) % nc
+        rows_prev = [row[2][pi_] for k in idx for row in data[k][1] if row[2] and row[2][pi_]]
+        bl = lapkp.get((sgi.get("session_slug"), sgi.get("lap")))
+        bprev = (list(bl[pi_]) + [None] * 5)[:5] if bl and bl[pi_] else [None] * 5
+        hl = make_headline(i, c, kink, kps, rows_prev, bkp, bprev, corners)
+        if hl and hl.get("slipstream"):
+            notes.append({"n": c["n"], "label": c["label"], "apex_m": round(c["apex_m"]), "loss": round(mean_loss, 3),
+                          "text": "{c%d}: %.2f s on the main straight, but your exit of {c%d} and your speed through the kink are as good as on your best lap there. "
+                                  "Straight-line time like this usually comes from a slipstream in races. Nothing to change." % (c["n"], mean_loss, hl["prev_n"])})
+            continue
+        if hl and not _headline_ok(hl):
+            suppressed += 1   # self-check: the numbers must show you worse in what the headline names, else "no clear cause"
+            hl = None
+        if hl:
+            e.update(hl)
+        else:
+            e.update(headline=None, headline_kind="none", evidence="")
         foc.append(e)
     foc.sort(key=lambda r: (-r["ratio"], -r["loss"]))
     n_cand = len(foc)
@@ -418,7 +514,8 @@ def build_plan(sessions: list[dict], doc: dict, corners: list[dict], sig: str, k
             "n_flagged": n_cand, "loss_min_s": LOSS_MIN_S, "clean_laps": cnt["clean"], "excluded_laps": cnt["total"] - cnt["clean"],
             "excluded_slow": cnt["slow"], "excluded_invalid": cnt["invalid"], "total_laps": cnt["total"],
             "last_losses": {str(c["n"]): [round(float(r[i]), 3) for r in last] for i, c in enumerate(corners)},
-            "sigma": {str(c["n"]): round(float(sigma[i]), 3) for i, c in enumerate(corners)}}
+            "sigma": {str(c["n"]): round(float(sigma[i]), 3) for i, c in enumerate(corners)},
+            "notes": notes, "headlines_suppressed": suppressed}
     return plan, guide
 
 

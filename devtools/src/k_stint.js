@@ -55,7 +55,7 @@ if (ST && ST.laps && ST.laps.length) {
   }
   const F2 = v => (+v).toFixed(2);
   defSheet('stint', 'Stint', () =>
-    PNL('stlap', 'stlap', 'Lap time vs lap · raw and fuel-corrected', {pl: '<label class="mut" style="font-size:11.5px" title="Seconds of lap time per litre of fuel on board (default from the analyzer)">1 litre of fuel costs <input class="inp" id="stsl" style="width:58px;padding:1px 4px" inputmode="decimal"> s/lap</label><label class="mut" style="font-size:11.5px" title="Laps are corrected to this fuel load. Default: fuel at the start of the first clean lap">compare laps as if carrying <input class="inp" id="stref" style="width:54px;padding:1px 4px" inputmode="decimal"> l</label><span id="stfit"></span>', body: CHW('stlapg')}) +
+    PNL('stlap', 'stlap', 'Lap time vs lap · raw and fuel-corrected', {pl: '<label class="mut" style="font-size:14px" title="Seconds of lap time per litre of fuel on board (default from the analyzer)">1 litre of fuel costs <input class="inp" id="stsl" style="width:58px;padding:1px 4px" inputmode="decimal"> s/lap</label><label class="mut" style="font-size:14px" title="Laps are corrected to this fuel load. Default: fuel at the start of the first clean lap">compare laps as if carrying <input class="inp" id="stref" style="width:54px;padding:1px 4px" inputmode="decimal"> l</label><span id="stfit"></span>', body: CHW('stlapg')}) +
     PNL('stfuel', 'stfuel', 'Fuel per lap · fuel on board', {pl: '<span id="stfk"></span>', body: CHW('stfuelg')}) +
     PNL('stcalc', 'stcalc', 'Fuel &amp; pit calculator', {cls: 'side auto', pb: 'pad', body: '<div id="stcb"></div>' + '<p class="hint stplan" style="padding:10px 0 0">Planning a team race with stints and driver changes? <a href="/race">Race planner →</a></p>'}),
     {

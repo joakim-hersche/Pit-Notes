@@ -22,11 +22,16 @@ h2.sec{font:600 calc(var(--fs) - 1px) var(--lab);letter-spacing:.12em;text-trans
 PLAN_CSS = PAGE_CSS + """
 .focus{margin:0 0 22px;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:10px 40px}
 .focus li{background:none;border:0;border-top:1px solid var(--line);padding:8px 0;color:var(--fg);break-inside:avoid}
-.focus li b{color:var(--fg);font:600 calc(var(--fs) + 2px) var(--lab);letter-spacing:.03em}.focus .loss{color:var(--loss);font-weight:600}.focus .tg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
-.focus .tg span{padding:0 18px 0 0;color:var(--fg)}.focus .tg span i{font:600 var(--fl) var(--lab);font-style:normal;color:var(--dim);margin-right:6px;text-transform:uppercase;letter-spacing:.08em}
+.focus li b{color:var(--fg);font:600 calc(var(--fs) + 2px) var(--lab);letter-spacing:.03em}.focus .loss{color:var(--loss);font-weight:600}.focus .tg,.startwith .tg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+.focus .tg span,.startwith .tg span{padding:0 18px 0 0;color:var(--fg)}.focus .tg span i,.startwith .tg span i{font:600 var(--fl) var(--lab);font-style:normal;color:var(--dim);margin-right:6px;text-transform:uppercase;letter-spacing:.08em}
 .focus p{margin:0;font-size:var(--fs)}
 .guide td.hl{color:var(--loss)}.guide .star{color:var(--warn)}
 .noprint{display:inline}
+.startwith{margin:0 0 24px}.startwith small{display:block;font:600 var(--fl) var(--lab);text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
+.startwith .swh{font:600 calc(var(--fs) * 1.7) var(--num);margin:4px 0 6px}.startwith p{margin:4px 0;font-size:var(--fs)}
+details.more{margin:16px 0}details.more>summary{cursor:pointer;display:inline-block;color:var(--mut);font:600 var(--fl) var(--lab);text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--line2);padding-bottom:2px;list-style:none}
+details.more>summary::-webkit-details-marker{display:none}details.more[open]>summary{color:var(--fg)}details.more>*:not(summary){margin-top:10px}
+.words{margin:30px 0 8px;color:var(--mut);font-size:var(--fs);line-height:1.5}.words b{color:var(--fg)}.words>span{display:inline-block;margin:0 24px 4px 0}.words .wh{display:block;font:600 var(--fl) var(--lab);text-transform:uppercase;letter-spacing:.12em;margin-bottom:4px}
 @media print{
   :root{--bg:#fff;--panel:#fff;--panel2:#f1f1f1;--line:#bbb;--fg:#000;--mut:#444;--loss:#b00020;--you:#000;--gain:#006d2c}
   body{background:#fff;color:#000;font-size:10.5pt}
@@ -160,7 +165,49 @@ def _brake_txt(t, short=False):
     return f"about {_r5(d)} m before the apex (marker {t['brake_m']:.0f} m)" if short else f"brake about {_r5(d)} m before the apex (marker {t['brake_m']:.0f} m)"
 
 
-def _focus_item(c: dict) -> str:
+def _lab(c: dict, dup: set) -> str:
+    """Corner label for text; two corners can share a turn number, so those get their apex position too."""
+    return f"{c['label']} ({c['apex_m']} m)" if c.get("apex_m") is not None and c["label"] in dup else c["label"]
+
+
+WORDS = [
+    ("Focus corner", "a corner where your typical lap is clearly slower than your own best piece of it, again and again over your recent sessions."),
+    ("Typical lap vs your best", "how much slower your usual clean lap is through the corner than the best piece you ever drove there."),
+    ("Clean lap", "a valid lap within 5 % of your best time, without a pit stop or crash."),
+    ("Brake point", "where you start braking, in metres from the start/finish line."),
+    ("Apex", "the slowest point of the corner, usually close to the inside edge."),
+    ("Optimal lap", "a made-up lap that joins your best piece of every corner. You never drove it; expect to reach about half of the gap."),
+    ("Entry speed", "your speed at the brake point."),
+]
+
+
+def _words_html() -> str:
+    spans = "".join(f"<span><b>{_e(t)}</b> {_e(d)}</span>" for t, d in WORDS)
+    return (f"<div class=words><b class=wh>Words on this page</b>{spans}"
+            "<p>Colors: <span style='color:var(--you)'>blue</span> = you, <span style='color:var(--ref)'>orange</span> = reference, "
+            "<span style='color:var(--best)'>purple</span> = your best, <span style='color:var(--loss)'>red</span> = slower (time lost), "
+            "<span style='color:var(--gain)'>green</span> = faster (time gained). Slower and faster are always also written as words.</p></div>")
+
+
+_LBLS: dict = {}   # corner number -> label (with the apex position where two corners share a number) of the plan being written
+
+
+def headline(c: dict) -> str:
+    """The plan's one headline for a focus corner (decided in bests.build_plan). The workbook's Next step prints the same string:
+    ca_summary.js planHeadline() fills the same {cN} tokens with the corner labels."""
+    return _fill(c.get("headline") or (c["label"] + ": no single change stands out"))
+
+
+def _fill(text: str) -> str:
+    import re
+    return re.sub(r"\{c(\d+)\}", lambda m: _LBLS.get(int(m.group(1)), "?"), text)
+
+
+def _title(c: dict, dup: set) -> str:
+    return headline(c)
+
+
+def _chips(c: dict) -> str:
     t = c["targets"]
     chip = lambda k, v: f"<span><i>{k}</i>{v}</span>"
     chips = []
@@ -180,6 +227,10 @@ def _focus_item(c: dict) -> str:
         chips.append(chip("throttle", f"+{t['thr_after_apex_s']:.1f} s after apex"))
     if t.get("exit_kmh") is not None:
         chips.append(chip("exit", f"{_r5(t['exit_kmh'])} km/h"))
+    return "".join(chips)
+
+
+def _focus_item(c: dict, dup: set = frozenset()) -> str:
     rg = c.get("range3") or {}
     rng = ""
     if rg.get("n") and not c.get("kink"):
@@ -190,9 +241,9 @@ def _focus_item(c: dict) -> str:
             bits.append(f"braking {rg['brake_before_apex_m'][0]}-{rg['brake_before_apex_m'][1]} m before the apex")
         if bits:
             rng = f"<p class=dim>Your {rg['n']} best clean laps here: {' · '.join(bits)}.</p>"
-    return (f"<li><b>{_e(c['label'])}{(' ' + _e(c['name'])) if c.get('name') else ''}</b> "
+    return (f"<li><b>{_e(_title(c, dup))}</b> "
             f"<span class=loss style='float:right'>{c['loss']:.2f} s <span class=dim>typical lap vs your best</span></span>"
-            f"<div class=tg>{''.join(chips)}</div><p>{_focus_sentence(c)}</p>{rng}</li>")
+            f"<div class=tg>{_chips(c)}</div><p>{_focus_sentence(c)}</p>{rng}</li>")
 
 
 def _focus_sentence(c: dict) -> str:
@@ -200,8 +251,7 @@ def _focus_sentence(c: dict) -> str:
     head = (f"<span class=loss>{c['loss']:.2f} s</span> slower than your best piece of this corner on a typical clean lap "
             f"(normal spread {c.get('sigma', 0):.2f} s), in {c['sessions_with_loss']} of {c.get('n_sessions', '?')} sessions.")
     if c.get("kink"):
-        return (head + f" Flat-out kink: the time is lost on the straight after it, so work on the exit of "
-                f"{_e(c.get('from_prev') or 'the previous corner')} (earlier, cleaner throttle).")
+        return head + f" {_e(_fill(c.get('evidence') or ''))}"
     bits = []
     bt = _brake_txt(t, True)
     if bt:
@@ -216,7 +266,7 @@ def _focus_sentence(c: dict) -> str:
     if t.get("exit_kmh") is not None:
         bits.append(f"leave at about {_r5(t['exit_kmh'])} km/h")
     tail = (", ".join(bits[:-1]) + ", and " + bits[-1]) if len(bits) > 1 else (bits[0] if bits else "match your best segment")
-    return head + f" Target: {tail}."
+    return head + (f" {_e(_fill(c['evidence']))}" if c.get("evidence") else "") + f" Target: {tail}."
 
 
 def write_plans(lib, out_dir: Path) -> list[Path]:
@@ -233,24 +283,33 @@ def write_plans(lib, out_dir: Path) -> list[Path]:
             keep.add(name)
             pb = min((lp["time"] for lp in lib.data["laps"] if lp["track_id"] == tid and lp["car"] == car and lp["driver"] == drv), default=None)
             focus = plan["corners"]
+            _LBLS.clear()
+            dup = {k for k in {g["label"] for g in plan["guide"]} if sum(1 for g in plan["guide"] if g["label"] == k) > 1}
+            _LBLS.update({g["n"]: _lab(g, dup) for g in plan["guide"]})
+            notes_html = "".join(f"<p>{_e(_fill(nt['text']))}</p>" for nt in plan.get("notes") or [])
+            notes_html = f"<h2 class=sec>Not a driving loss</h2>{notes_html}" if notes_html else ""
             top = focus[:3]
             fset = {c["n"] for c in top}
             ns = plan["sessions_considered"]
             hint = plan.get("is_hint")
             h_title = (f"Hints (only {ns} session{'s' if ns > 1 else ''} of data, not yet a pattern)" if hint else "Focus corners · this week")
-            basis = (f"<p class=sub style='display:block'>Based on {plan['clean_laps']} clean laps from {ns} session{'s' if ns > 1 else ''}. "
+            basis = (f"<details class=more><summary>How these corners were chosen</summary><p class=sub style='display:block'>Based on {plan['clean_laps']} clean laps from {ns} session{'s' if ns > 1 else ''}. "
                      f"Excluded: {plan['excluded_laps']} lap{'s' if plan['excluded_laps'] != 1 else ''} "
                      f"({plan['excluded_slow']} slower than 105 % of the session best, {plan['excluded_invalid']} invalid or pit laps). "
                      f"A corner is listed when your typical clean lap is slower than your own best piece of it by more than 0.10 s and more than the normal lap-to-lap spread, "
                      f"{'in each of these sessions' if hint else 'in at least 2 of your last 3 sessions'}. Best piece = from your other sessions"
-                     f"{' (here: your best in this session)' if ns < 2 else ''}.</p>")
+                     f"{' (here: your best in this session)' if ns < 2 else ''}.</p></details>")
             rule = "<p><b>Pick ONE corner and ONE change per session. Do 5 laps, then come back and check the same row.</b></p>"
             if top:
-                items = "".join(_focus_item(c) for c in top)
-                focus_html = f"{rule}<h2 class=sec>{h_title}</h2>{basis}<ul class=focus>{items}</ul>"
+                first = next((c for c in top if c.get("headline")), None)
+                items = "".join(_focus_item(c, dup) for c in top if c is not first)
+                start = "<p>No single change stands out in the flagged corners yet: keep the laps clean and come back after the next session.</p>" if first is None else (f"<div class=startwith><small>Start with</small><div class=swh>{_e(_title(first, dup))}</div>"
+                         f"<div class=tg>{_chips(first)}</div><p>{_focus_sentence(first)}</p><p class=dim>This is the corner the Next step in the workbook names, unless your lap times are too inconsistent or a goal is still open: those come first there.</p></div>")
+                later = f"<h2 class=sec>Then, in later sessions</h2><ul class=focus>{items}</ul>" if items else ""
+                focus_html = f"{start}{rule}{basis}{later}{notes_html}"
             else:
                 focus_html = (f"{rule}<h2 class=sec>{h_title}</h2>{basis}<p>No corner passes that test: none is slower than your best piece by more than 0.10 s and more than your normal lap-to-lap spread "
-                              f"{'in these sessions' if hint else 'in at least 2 of your last 3 sessions'}. Work on consistency: the optimal lap below shows what you already did piece by piece.</p>")
+                              f"{'in these sessions' if hint else 'in at least 2 of your last 3 sessions'}. Work on consistency: the optimal lap below shows what you already did piece by piece.</p>" + notes_html)
             rows = []
             for g in plan["guide"]:
                 t = g["targets"]
@@ -259,7 +318,7 @@ def write_plans(lib, out_dir: Path) -> list[Path]:
                 last = f"{loss[-1]:+.2f}" if loss else "–"
                 cls = " class=hl" if g["n"] in fset else ""
                 rows.append(
-                    f"<tr><td{cls}><b>{_e(g['label'])}</b>{' <span class=sub style=display:inline;color:#f5d020>focus</span>' if g['n'] in fset else ''}{(' <span class=sub>' + _e(g['name']) + '</span>') if g.get('name') else ''}</td>"
+                    f"<tr><td{cls}><b>{_e(_lab(g, dup))}</b>{' <span class=sub style=display:inline;color:#f5d020>focus</span>' if g['n'] in fset else ''}{(' <span class=sub>' + _e(g['name']) + '</span>') if g.get('name') else ''}</td>"
                     f"<td class=num>{f(t.get('brake_m'))}</td><td class=num>{f(t.get('entry_kmh'))}</td>"
                     f"<td class=num>{f(t.get('apex_kmh'))}</td><td class=num>{f(t.get('gear'))}</td>"
                     f"<td class=num>{f(t.get('thr_after_apex_s'), '{:.1f}')}</td><td class=num>{f(t.get('exit_kmh'))}</td>"
@@ -278,14 +337,16 @@ def write_plans(lib, out_dir: Path) -> list[Path]:
                 f"<title>Practice plan - {_e(ti['track'])} - {_e(car)} - {_e(drv)}</title><style>{CSS}{PLAN_CSS}</style></head><body><main class=pl>"
                 + _top(lib, tid, f"Practice plan · {ti['track']}", f"{ti['config']}{' · ' if ti['config'] else ''}{_e(drv)} · {_e(car)}", plan=True)
                 + f"<div class=printonly><h1>Practice plan: {_e(ti['track'])}</h1><div class=meta>{_e(drv)} · {_e(car)} · personal best {_fmt(pb)} · Optimal · all-time {_fmt(st['time'])}</div></div>"
-                f"{kpis}{focus_html}<h2 class=sec>Track guide · targets from your best segments</h2>"
+                f"{kpis}{focus_html}<details class=more><summary>Show the track guide: targets for every corner</summary>"
                 "<div class='wrap sc'><table class='guide'><thead><tr><th>Corner</th><th class=num>Brake (m)</th><th class=num>Entry km/h</th>"
                 "<th class=num>Apex km/h</th><th class=num>Gear</th><th class=num>Full throttle after apex (s)</th><th class=num>Exit km/h</th>"
                 "<th class=num>Best (s)</th><th class=num>Typical lap vs your best, last session (s)</th><th>Driven (opens the lap)</th></tr></thead><tbody>"
                 + "".join(rows) +
                 "</tbody></table></div><p style='margin-top:14px'>Table targets come from the fastest segment you ever drove in each corner "
                 "(corner segments partition the lap; distances are metres from the start/finish line). Corners marked focus are this week's focus. "
-                "Print this page for the garage: it switches to a light layout.</p>"
+                "Print this page for the garage: it switches to a light layout.</p></details>"
+                + _words_html() +
+                "<script>addEventListener('beforeprint',function(){document.querySelectorAll('details').forEach(function(d){d.open=true})})</script>"
                 "</main>" + coach_loader(True) + "</body></html>")
             p = d / name
             p.write_text(page, encoding="utf-8")

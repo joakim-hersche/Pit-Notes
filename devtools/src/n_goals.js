@@ -40,20 +40,34 @@ const goalTargetsTxt = g => { const t = g.targets, u = g.use, o = [];
   return o.join(' · '); };
 
 // ---------------------------------------------------------------- side panel on the Corners sheet
-function suggestedGoal() {   // the practice plan's top corner, targets from the best clean piece of it in this session
-  const f = PLAN && (PLAN.corners || []).find(q => !q.kink && C.some(c => c.n === q.n)); if (!f) return null;
-  return goalFrom(C.findIndex(c => c.n === f.n), 'plan');
+function suggestedGoal() {   // the corner workOn() names (the same one as the Next step); targets from the plan, else from the best clean piece of it in this session
+  const w = typeof workOn === 'function' ? workOn() : null, ci = w ? w.ci : -1; if (ci < 0 || !C[ci]) return null;
+  const g = goalFrom(ci, PLAN && (PLAN.corners || []).some(q => q.n === C[ci].n) ? 'plan' : 'best');
+  if (workCorner().kinkCi !== ci) g.use.thr = true;   // the exit of the corner before a kink: the full-throttle point is what to hit
+  return g;
+}
+// ---------------------------------------------------------------- is Pit Notes reachable? Only a status, shown when it is not
+let PINGED = false;   // served pages: has Pit Notes answered the first ping yet? (until then no status is shown)
+let PROBE = null;   // pages opened as plain files: is Pit Notes running on this PC? null = still asking
+if (!SERVED) fetch('http://localhost:8765/api/ping', {mode: 'no-cors'}).then(() => { PROBE = true; }, () => { PROBE = false; }).then(() => { if (typeof goalPanel === 'function') goalPanel(); });
+function statusHTML() {   // '' when goals can be saved from this page
+  if (SERVED && (COACH || !PINGED)) return '';
+  const name = encodeURIComponent(decodeURIComponent(location.pathname.split('/').pop() || ''));
+  if (SERVED) return '<p class="sl sdim cstat">Status: Pit Notes is not answering, so goals cannot be saved from this page right now.</p>';
+  if (PROBE == null) return '';
+  return PROBE ? `<p class="sl sdim cstat">Status: this page is a plain file. Pit Notes is running on this PC: <a href="http://localhost:8765/sessions/${name}">open this session there</a> to set goals.</p>`
+    : '<p class="sl sdim cstat">Status: this page is a plain file and Pit Notes is not running, so goals are read-only here.</p>';
 }
 function liveHTML() {   // live coach status, overlay switch and the history of live-measured laps for this car + track
   const st = LIVE && LIVE.state, here = st && st.session && `${st.session.track_id}|${st.session.car}` === GKEY;
   let h = '<div style="margin-top:10px;border-top:1px solid #1d222b;padding-top:8px">';
-  h += !LIVE || !LIVE.engine ? '<div class="dim" style="font-size:11.5px">Live coach off (needs pyirsdk + iRacing, or --replay).</div>'
-    : !st || !st.connected ? '<div class="dim" style="font-size:11.5px">Live: waiting for iRacing…</div>'
-    : `<div style="font-size:12px"><span style="color:var(--gain)">● live</span> ${esc(st.session ? `${st.session.session_type} · ${shortCar(st.session.car)} · ${st.session.track}` : '')}${here ? '' : ' <span class="dim">(other car / track)</span>'}${here ? (st.goals || []).filter(x => x.score && x.score.session_laps).map(x => ` · ${esc(x.corner_label || '')} <b class="${goalCls(x.score.pass)}">${x.score.session_hits}/${x.score.session_laps} ✓</b>`).join('') : ''}</div>`;
-  if (OVL) h += `<div style="display:flex;gap:8px;align-items:center;font-size:12px;margin-top:6px"><span>In-car overlay: <b class="${OVL.enabled ? 'cg' : ''}">${OVL.enabled ? 'on' : 'off'}</b></span><button class="pill" type="button" id="gOvlSet">Overlay settings…</button></div>`;
+  h += !LIVE || !LIVE.engine ? '<div class="dim" style="font-size:14px">Live coach off (needs pyirsdk + iRacing, or --replay).</div>'
+    : !st || !st.connected ? '<div class="dim" style="font-size:14px">Live: waiting for iRacing…</div>'
+    : `<div style="font-size:14px"><span style="color:var(--gain)">● live</span> ${esc(st.session ? `${st.session.session_type} · ${shortCar(st.session.car)} · ${st.session.track}` : '')}${here ? '' : ' <span class="dim">(other car / track)</span>'}${here ? (st.goals || []).filter(x => x.score && x.score.session_laps).map(x => ` · ${esc(x.corner_label || '')} <b class="${goalCls(x.score.pass)}">${x.score.session_hits}/${x.score.session_laps} ✓</b>`).join('') : ''}</div>`;
+  if (OVL) h += `<div style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px"><span>In-car overlay: <b class="${OVL.enabled ? 'cg' : ''}">${OVL.enabled ? 'on' : 'off'}</b></span><button class="pill" type="button" id="gOvlSet">Overlay settings…</button></div>`;
   const gs = goalsNow(), byId = Object.fromEntries(gs.map(g => [g.id, g])), hs = GHIST.filter(x => !gs.length || byId[x.goal_id]).slice(0, 8);
-  if (hs.length) h += `<div class="dim" style="font-size:11.5px;margin-top:8px">Live laps at ${gs.length > 1 ? 'these goals' : 'this goal'}</div>` + hs.map(x => { const g = byId[x.goal_id];
-    return `<div style="display:flex;justify-content:space-between;font-size:12px" title="${esc(x.detail.map(d => `L${d.lap} ${d.hit ? '✓' : '✗'} brake ${d.brake_m != null ? Math.round(d.brake_m) : '–'} min ${d.min_kmh != null ? Math.round(d.min_kmh) : '–'}`).join('\n'))}"><span>${esc(dShort(x.date, true))} · ${esc(x.session_type || '')} · ${esc(x.corner || '')}</span><b class="${goalCls(x.hits / Math.max(1, x.laps) >= (g ? g.rule.hits / g.rule.of : .6))}">${x.hits}/${x.laps}</b></div>`; }).join('');
+  if (hs.length) h += `<div class="dim" style="font-size:14px;margin-top:8px">Live laps at ${gs.length > 1 ? 'these goals' : 'this goal'}</div>` + hs.map(x => { const g = byId[x.goal_id];
+    return `<div style="display:flex;justify-content:space-between;font-size:14px" title="${esc(x.detail.map(d => `L${d.lap} ${d.hit ? '✓' : '✗'} brake ${d.brake_m != null ? Math.round(d.brake_m) : '–'} min ${d.min_kmh != null ? Math.round(d.min_kmh) : '–'}`).join('\n'))}"><span>${esc(dShort(x.date, true))} · ${esc(x.session_type || '')} · ${esc(x.corner || '')}</span><b class="${goalCls(x.hits / Math.max(1, x.laps) >= (g ? g.rule.hits / g.rule.of : .6))}">${x.hits}/${x.laps}</b></div>`; }).join('');
   return h + '</div>';
 }
 function bindLive() {
@@ -115,10 +129,10 @@ function sessionReviewHTML() {
     return `<div class="fcz ${ci === selC ? 'on' : ''}" data-c="${ci}" style="margin-bottom:8px"><div><b>${esc(g.corner_label || '')}</b> <span class="dim">goal in this session${same ? '' : cur ? ' (since changed)' : ''}</span>
       <span style="float:right;font-size:14px" class="${goalCls(met)}"><b>${hits} of ${n}</b> on target</span></div>
       <div class="mut">${esc(goalTargetsTxt(Object.assign({targets: {}, use: {}}, g)))}</div>
-      <div class="dim" style="font-size:11.5px">this session · last ${nLast}: ${lh} on target · goal ${rule.hits} of ${rule.of} ${met ? '<b class="cg">met</b>' : '<b class="cwn">not met yet</b>'} · measured live while driving</div>
-      ${goalAllTxt(r) ? `<div class="dim" style="font-size:11.5px">${esc(goalAllTxt(r))}</div>` : ''}
-      <div class="glaps"><table class="tbl" style="font-size:11px;width:100%"><thead><tr><th class="l">Lap</th><th></th>${ks.map(k => `<th>${KN[k]}</th>`).join('')}<th title="corner time vs your all-time best">vs your best s</th></tr></thead><tbody>${body}</tbody></table></div>
-      ${g.note ? `<div class="dim" style="font-size:11.5px;margin-top:4px">${esc(g.note)}</div>` : ''}</div>`;
+      <div class="dim" style="font-size:14px">this session · last ${nLast}: ${lh} on target · goal ${rule.hits} of ${rule.of} ${met ? '<b class="cg">met</b>' : '<b class="cwn">not met yet</b>'} · measured live while driving</div>
+      ${goalAllTxt(r) ? `<div class="dim" style="font-size:14px">${esc(goalAllTxt(r))}</div>` : ''}
+      <div class="glaps"><table class="tbl" style="font-size:14px;width:100%"><thead><tr><th class="l">Lap</th><th></th>${ks.map(k => `<th>${KN[k]}</th>`).join('')}<th title="corner time vs your all-time best">vs your best s</th></tr></thead><tbody>${body}</tbody></table></div>
+      ${g.note ? `<div class="dim" style="font-size:14px;margin-top:4px">${esc(g.note)}</div>` : ''}</div>`;
   }).join('');
 }
 function bindReview(el) {
@@ -128,20 +142,21 @@ function goalPanel() {
   if (SH.summary && SH.summary.built) SH.summary.draw();
   const el = $('cgoal'); if (!el) return;
   const rev = sessionReviewHTML();
-  if (!SERVED || !COACH) { el.innerHTML = rev + `<div class="hint" style="padding:0">Start <b>Pit Notes</b> from the desktop icon to ${rev ? 'set or change' : 'set'} goals. It opens this page for you; then use <b>Set as goal</b> on any corner.</div>`; bindReview(el); return; }
+  if (!SERVED || !COACH) { const s = goalsNow().length ? null : suggestedGoal();
+    el.innerHTML = rev + (s ? `<div class="fcz"><div><b>${esc(s.corner_label)}</b> <span class="dim">suggested: the corner to work on now</span></div><div class="mut">${esc(goalTargetsTxt(s))}</div></div>` : '') + statusHTML(); bindReview(el); return; }
   const gs = goalsNow();
   if (!gs.length) { const s = suggestedGoal();
-    el.innerHTML = rev + `<div class="mut" style="font-size:12px;margin-bottom:6px">No goal for ${esc(shortCar(M.car))} here yet.</div>` + (s ? `<div class="fcz"><div><b>${esc(s.corner_label)}</b> <span class="dim">suggested by the practice plan</span></div><div class="mut">${esc(goalTargetsTxt(s))}</div><div style="margin-top:6px;display:flex;gap:6px"><button class="pill" type="button" id="gUse">Use this</button><button class="pill" type="button" id="gEditS">Adjust…</button></div></div>` : '') + '<div class="dim" style="font-size:11.5px;margin-top:6px">Or pick a corner and click <b>Set as goal</b>.</div>';
+    el.innerHTML = rev + `<div class="mut" style="font-size:14px;margin-bottom:6px">No goal for ${esc(shortCar(M.car))} here yet.</div>` + (s ? `<div class="fcz"><div><b>${esc(s.corner_label)}</b> <span class="dim">suggested: the corner to work on now</span></div><div class="mut">${esc(goalTargetsTxt(s))}</div><div style="margin-top:6px;display:flex;gap:6px"><button class="pill" type="button" id="gUse">Use this</button><button class="pill" type="button" id="gEditS">Adjust…</button></div></div>` : '') + '<div class="dim" style="font-size:14px;margin-top:6px">Or pick a corner and click <b>Set as goal</b>.</div>';
     el.innerHTML += liveHTML(); bindLive(); bindReview(el);
     if (s) { $('gUse').onclick = () => saveGoal(s); $('gEditS').onclick = e => { e.stopPropagation(); goalEditor(goalCi(s), s); }; }
     return; }
   el.innerHTML = rev + gs.map(g => { const ci = goalCi(g), r = goalSession(g);
     return `<div class="fcz ${ci === selC ? 'on' : ''}" data-c="${ci}" style="margin-bottom:8px"><div><b>${esc(g.corner_label)}</b> <span class="dim">${esc(g.source)}</span><span style="float:right" class="${r.ev.length ? goalCls(r.pass) : 'dim'}">${r.ev.length ? `${r.hits} of last ${r.last.length}` : 'no clean laps'}</span></div>
     <div class="mut">${esc(goalTargetsTxt(g))} · goal: ${g.rule.hits} of ${g.rule.of} laps</div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">${r.ev.map(x => `<span class="${goalCls(x.r.hit)}" title="Lap ${x.lap}: ${x.r.parts.map(p => `${p.lbl} ${p.txt} ${p.ok ? '✓' : '✗'}`).join(' · ')}" style="font-size:11.5px">L${x.lap} ${x.r.hit ? '✓' : '✗'}</span>`).join('')}</div>
-    ${g.note ? `<div class="dim" style="font-size:11.5px;margin-top:4px">${esc(g.note)}</div>` : ''}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">${r.ev.map(x => `<span class="${goalCls(x.r.hit)}" title="Lap ${x.lap}: ${x.r.parts.map(p => `${p.lbl} ${p.txt} ${p.ok ? '✓' : '✗'}`).join(' · ')}" style="font-size:14px">L${x.lap} ${x.r.hit ? '✓' : '✗'}</span>`).join('')}</div>
+    ${g.note ? `<div class="dim" style="font-size:14px;margin-top:4px">${esc(g.note)}</div>` : ''}
     <div style="margin-top:6px;display:flex;gap:6px"><button class="pill" type="button" data-gedit="${esc(g.id)}">Edit target</button><button class="pill" type="button" data-gdel="${esc(g.id)}">Remove</button></div></div>`; }).join('')
-    + `<div class="dim" style="font-size:11.5px">${gs.length} goal${gs.length === 1 ? '' : 's'} here. To add one, pick another corner and click <b>Set as goal</b>.</div>`;
+    + `<div class="dim" style="font-size:14px">${gs.length} goal${gs.length === 1 ? '' : 's'} here. To add one, pick another corner and click <b>Set as goal</b>.</div>`;
   el.insertAdjacentHTML('beforeend', liveHTML()); bindLive(); bindReview(el);
   el.querySelectorAll('[data-gedit]').forEach(b => { b.onclick = e => { e.stopPropagation(); const g = gs.find(x => x.id === b.dataset.gedit); goalEditor(goalCi(g), g); }; });
   el.querySelectorAll('[data-gdel]').forEach(b => { b.onclick = e => { e.stopPropagation(); const g = gs.find(x => x.id === b.dataset.gdel);
@@ -175,7 +190,7 @@ function goalEditor(ci, g0) {
         <label>${chk('gUb', g.use.brake, kink)} Brake point</label><span>${inp('gBm', g.targets.brake_m, 80)} m from the line, ± ${inp('gBt', g.targets.brake_tol, 50)} m${kink ? ' <span class="dim">(flat-out kink: no braking)</span>' : ''}</span>
         <label>${chk('gUm', g.use.min)} Minimum speed</label><span>${inp('gMv', g.targets.min_kmh)} km/h, at most ${inp('gMt', g.targets.min_tol, 50)} km/h below</span>
         <label>${chk('gUt', g.use.thr)} Full throttle</label><span>by ${inp('gTm', g.targets.full_thr_m, 80)} m, up to ${inp('gTt', g.targets.thr_tol, 50)} m later</span>
-        <label class="dim" style="grid-column:1/-1;font-size:11.5px;margin-top:2px">Optional checks</label>
+        <label class="dim" style="grid-column:1/-1;font-size:14px;margin-top:2px">Optional checks</label>
         <label>${chk('gUe', g.use.entry, kink)} Entry speed</label><span>${inp('gEv', g.targets.entry_kmh)} km/h at the brake point, at most ${inp('gEt', g.targets.entry_tol, 50)} km/h below</span>
         <label>${chk('gUg', g.use.gear)} Gear at apex</label><span>${inp('gGv', g.targets.gear, 50)}</span>
         <label>${chk('gUs', g.use.seg)} Corner time</label><span>at most ${inp('gSv', g.targets.seg_s, 70)} s + ${inp('gSt', g.targets.seg_tol, 55)} s <span class="dim">(brake point to the next corner's brake point)</span></span>
@@ -192,7 +207,7 @@ function goalEditor(ci, g0) {
     g.use = {brake: $('gUb').checked && !kink, min: $('gUm').checked, thr: $('gUt').checked, entry: $('gUe').checked && !kink, gear: $('gUg').checked, seg: $('gUs').checked}; g.rule = {hits: Math.max(1, n('gRh') || 1), of: Math.max(1, n('gRo') || 1)}; g.note = $('gNote').value; };
   const preview = () => { read(); const r = goalSession(g);
     $('gPrev').innerHTML = !Object.values(g.use).some(Boolean) ? '<div class="hint" style="padding:0">Tick at least one check.</div>'
-      : `<div class="mut" style="font-size:12px;margin-bottom:4px">With these numbers, this session's clean laps: <b class="${goalCls(r.pass)}">${r.hits} of the last ${r.last.length}</b> hit</div><table class="tbl"><tbody>${r.ev.map(x => `<tr><td class="l">Lap ${x.lap}</td>${x.r.parts.map(p => `<td class="${p.ok ? 'cg' : 'cwn'}">${p.lbl} ${p.txt}</td>`).join('')}<td>${x.r.hit ? '✓' : '✗'}</td></tr>`).join('')}</tbody></table>`; };
+      : `<div class="mut" style="font-size:14px;margin-bottom:4px">With these numbers, this session's clean laps: <b class="${goalCls(r.pass)}">${r.hits} of the last ${r.last.length}</b> hit</div><table class="tbl"><tbody>${r.ev.map(x => `<tr><td class="l">Lap ${x.lap}</td>${x.r.parts.map(p => `<td class="${p.ok ? 'cg' : 'cwn'}">${p.lbl} ${p.txt}</td>`).join('')}<td>${x.r.hit ? '✓' : '✗'}</td></tr>`).join('')}</tbody></table>`; };
   render();
   gEl.dataset.k = 'goal'; gEl.hidden = false;
   gEl.oninput = () => preview();
@@ -212,12 +227,12 @@ function saveGoal(g) { return api('POST', '/api/goals', g).then(j => { if (!j.ok
 document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#setGoalBtn')) return; e.stopPropagation(); if (!SERVED || !COACH) { goalPanel(); openSheet('corners'); return; } goalEditor(selC, goalAt(selC)); });   // edits this corner's goal if it has one, else a new goal next to the others
 if (SERVED) {
   fetch('/api/ping').then(r => r.json()).then(p => {
-    if (!p.coach) return; COACH = true; GVER = p.version; FEAT = p.features || {};   // FEAT: which optional parts this copy has (overlay, planner, ...)
+    PINGED = true; if (!p.coach) { goalPanel(); return; } COACH = true; GVER = p.version; FEAT = p.features || {};   // FEAT: which optional parts this copy has (overlay, planner, ...)
     document.documentElement.classList.toggle('hasplanner', !!FEAT.planner);   // shows the Stint sheet's race planner link (.stplan), which may be built later
     const cs = document.createElement('script'); cs.src = '/coach_ui.js'; document.body.appendChild(cs);   // Coach menu in the header
-    Promise.all([api('GET', '/api/goals').then(j => { GOALS = j.goals || []; }), api('GET', '/api/live').then(j => { LIVE = j; OVL = j.overlay; }), loadHist()]).then(goalPanel);
+    Promise.all([api('GET', '/api/goals').then(j => { GOALS = j.goals || []; }).catch(() => {}), api('GET', '/api/live').then(j => { LIVE = j; OVL = j.overlay; }).catch(() => {}), Promise.resolve(loadHist()).catch(() => {})]).then(goalPanel);   // one failing request must not leave the panels on their first render
     const bar = document.createElement('div'); bar.id = 'coachbar'; bar.hidden = true;
-    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:34px;z-index:95;background:#0f1319;border:1px solid #3d9bff;color:#e8eaef;padding:8px 14px;font-size:13px;gap:12px;align-items:center';
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:34px;z-index:95;background:#0f1319;border:1px solid #3d9bff;color:#e8eaef;padding:8px 14px;font-size:14px;gap:12px;align-items:center';
     const st = document.createElement('style'); st.textContent = '#coachbar{display:flex}#coachbar[hidden]{display:none}'; document.head.appendChild(st);
     document.body.appendChild(bar);
     const es = window.COACH_ES || (window.COACH_ES = new EventSource('/api/events'));
@@ -228,5 +243,5 @@ if (SERVED) {
       if (ev.type === 'overlay') { OVL = ev.overlay; goalPanel(); }
       if (/^live_/.test(ev.type)) { const upd = () => api('GET', '/api/live').then(j => { LIVE = j; OVL = j.overlay || OVL; }).then(() => ev.type === 'live_result' ? loadHist() : null).then(goalPanel);
         clearTimeout(GLT); GLT = setTimeout(upd, ev.type === 'live_result' ? 50 : 300); } });
-  }).catch(() => {});
+  }).catch(() => { PINGED = true; goalPanel(); });   // no answer: now the status line may say so
 }

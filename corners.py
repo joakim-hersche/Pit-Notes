@@ -411,35 +411,108 @@ def load_names(names_dir: Path | None, *track_names: str) -> dict:
     return {}
 
 
+_TURN = re.compile(r"T(\d+)(?:-\d+)?([a-z]?)$")   # "T14", "T4a", "T1-2": a turn number the order checks understand
+
+
+def _turn_key(label) -> tuple | None:
+    """(number, letter) of an official-looking turn label, else None (a free-text label is never order-checked)."""
+    m = _TURN.match(str(label or ""))
+    return (int(m[1]), m[2]) if m else None
+
+
+def _in_order(labels: dict[int, str], ns: list[int]) -> dict[int, str]:
+    """Keep the largest set of labelled corners whose turn numbers rise along the lap and drop the rest. The lap is
+    treated as a circle that starts at the lowest turn number, because some circuits put T1 before the start line."""
+    ks = [(n, _turn_key(labels[n])) for n in ns if n in labels]
+    ks = [(n, k) for n, k in ks if k]
+    if len(ks) < 2:
+        return labels
+    r = min(range(len(ks)), key=lambda i: ks[i][1])
+    ks = ks[r:] + ks[:r]
+    best: list[list[int]] = []                      # longest strictly rising run ending at each corner (O(nÂ²), n < 30)
+    for i, (_, k) in enumerate(ks):
+        run = max((best[j] for j in range(i) if ks[j][1] < k), key=len, default=[])
+        best.append(run + [i])
+    keep = {ks[i][0] for i in max(best, key=len)}
+    drop = {n for n, _ in ks} - keep
+    return {n: lab for n, lab in labels.items() if n not in drop}
+
+
 def apply_names(corners: list[dict], names: dict, track_len_m: float | None = None) -> list[dict]:
     """Copies of the template corners with their label: the tracks_names file's (load_names) if it has one for the corner,
-    else the automatic one (auto_label, see ensure_auto_labels), else "T<n>"; plus the name if the file gives one.
-    Position names ("_pos") go to the nearest detected apex within "_tol" of a lap, each name once, closest pairs first.
-    Template files stay as built. The live engine uses this too, so live and workbook labels agree."""
+    else a free turn of the circuit near it, else the automatic one (auto_label, see ensure_auto_labels), else "T<n>";
+    plus the name if the file gives one. Position names ("_pos") go to the nearest detected apex within "_tol" of a lap,
+    each name once, closest pairs first. Labels in one template are unique and rise along the lap: when two corners want
+    the same turn the nearer one keeps it, a label that would run backwards is dropped, and a corner left without an
+    official turn gets an unclaimed one close by, else its automatic number if that is free and in order, else the
+    previous turn plus a letter ("T14a"). Corner numbers (n) never change. Template files stay as built. The live engine
+    uses this too, so live and workbook labels agree."""
     byn = {k: v for k, v in names.items() if isinstance(k, int)}
     pos, tol = names.get("_pos") or [], names.get("_tol", 0.012)
     L = track_len_m or max((c.get("seg_end_m") or 0 for c in corners), default=0)
+    order = [c["n"] for c in sorted(corners, key=lambda c: (c.get("apex_m") is None, c.get("apex_m") or 0))]
+    taken = {e.get("label") for e in byn.values() if e.get("label")}   # turns the file's number keys already give out
+    pairs = []                                       # (distance as share of the lap, corner n, position entry j)
+    pj: dict[int, int] = {}                          # corner n -> the position entry it got
     if pos and L > 0:
-        pairs = []
         for c in corners:
             if c["n"] in byn or c.get("apex_m") is None:
                 continue
             f = c["apex_m"] / L
             for j, e in enumerate(pos):
-                d = abs(f - float(e["pct"])); d = min(d, 1 - d)
-                if d <= tol:
+                d = abs(f - float(e["pct"]))
+                d = min(d, 1 - d)
+                if d <= tol and e.get("label") not in taken:
                     pairs.append((d, c["n"], j))
         used_c, used_e = set(), set()
         for _d, n, j in sorted(pairs):
             if n in used_c or j in used_e:
                 continue
-            used_c.add(n); used_e.add(j)
+            used_c.add(n)
+            used_e.add(j)
+            pj[n] = j
             byn[n] = {"label": pos[j].get("label"), "name": pos[j].get("name")}
+    official = _in_order({n: v["label"] for n, v in byn.items() if v.get("label")}, order)
+    byn = {n: v for n, v in byn.items() if n in official or not v.get("label")}
+    # second chance for corners without a turn: an unclaimed turn of the file within 2.5 x tol that fits between the
+    # labelled corners on both sides, nearest first (a corner just outside the first tolerance, e.g. a different line)
+    by_n = {c["n"]: c for c in corners}
+    free = [j for j in range(len(pos)) if j not in {pj[n] for n in pj if n in official}
+            and pos[j].get("label") not in official.values()]
+    near = []
+    for n in order if L > 0 else []:
+        if n not in official and by_n[n].get("apex_m") is not None:
+            for j in free:
+                d = abs(by_n[n]["apex_m"] / L - float(pos[j]["pct"]))
+                near.append((min(d, 1 - d), n, j))
+    for d, n, j in sorted(near):
+        lab = pos[j].get("label")
+        if d > 2.5 * tol or n in official or lab in official.values():
+            continue
+        if len(_in_order({**official, n: lab}, order)) == len(official) + 1:
+            official[n] = lab
+            byn[n] = {"label": lab, "name": pos[j].get("name")}
+    # corners still without a turn, in lap order: automatic number if free and in order, else previous turn + letter
+    final: dict[int, str] = dict(official)
+    used = set(final.values())
+    for n in order:
+        if n in final:
+            continue
+        c = by_n[n]
+        auto = c.get("auto_label") or c.get("label")
+        if auto and auto not in used and len(_in_order({**final, n: auto}, order)) == len(final) + 1:
+            final[n] = auto
+        else:                                        # letter after the nearest earlier labelled corner, else a plain number
+            i = order.index(n)
+            prev = next((final[m] for m in reversed(order[:i]) if m in final and _turn_key(final[m])), None)
+            base = f"T{_turn_key(prev)[0]}" if prev else f"T{c['n']}"
+            lab = next((cand for cand in (base, *(base + ch for ch in "abcdefghijklmnopqrstuvwxyz")) if cand not in used), base)
+            final[n] = lab
+        used.add(final[n])
     out = []
     for c in corners:
         nm = byn.get(c["n"]) or {}
-        label = nm.get("label") or c.get("auto_label") or c.get("label") or f"T{c['n']}"
-        out.append({**c, "label": label, **({"name": nm["name"]} if nm.get("name") else {})})
+        out.append({**c, "label": final.get(c["n"]) or f"T{c['n']}", **({"name": nm["name"]} if nm.get("name") else {})})
     return out
 
 

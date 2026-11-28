@@ -23,9 +23,15 @@ class Launcher
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int MessageBox(IntPtr hWnd, string text, string caption, uint type);
 
+    // Every message says what happened in plain words and what to do next.
     static void Say(string text)
     {
         MessageBox(IntPtr.Zero, text, "Pit Notes", 0x30);   // MB_OK | MB_ICONWARNING
+    }
+
+    static void Info(string text)
+    {
+        MessageBox(IntPtr.Zero, text, "Pit Notes", 0x40);   // MB_OK | MB_ICONINFORMATION
     }
 
     static int Main(string[] args)
@@ -44,7 +50,7 @@ class Launcher
         string log = Path.Combine(dir, @"reports\coach.log");
         if (!File.Exists(py) || !File.Exists(script))
         {
-            Say("The Pit Notes files were not found in:\n" + dir + "\n\nRun Setup.exe again to repair the installation.");
+            Say("Pit Notes cannot find its program files in:\n" + dir + "\n\nWhat to do: run Setup.exe again. It repairs the installation and keeps your goals and reports.");
             return 1;
         }
 
@@ -62,7 +68,7 @@ class Launcher
         }
         if (state == "other")
         {
-            Say("Port " + Port + " is used by another program, so Pit Notes can not start.\n\nClose that program (or restart the PC) and try again.");
+            Say("Pit Notes cannot start: another program is already using port " + Port + " on this PC.\n\nWhat to do: if Pit Notes is already open, switch to its window (or open http://localhost:" + Port + " in your browser). If not, restart your PC and start Pit Notes again.");
             return 1;
         }
 
@@ -85,13 +91,15 @@ class Launcher
         {   // up to 30 s: tell the user if the coach dies right away instead of leaving them with nothing
             if (p.HasExited)
             {
-                Say("Pit Notes stopped right after starting.\n\nThe log says why:\n" + log + "\n\nIt opens now. Please send it with your bug report.");
+                Say("Pit Notes stopped right after starting.\n\nThe log file explains why. It opens now:\n" + log + "\n\nWhat to do: start Pit Notes again. If it stops again, run Setup.exe again. If that does not help, open an issue on the Pit Notes page and attach the log (it contains your Windows user name, so look it over first).");
                 try { if (File.Exists(log)) Process.Start("notepad.exe", "\"" + log + "\""); } catch (Exception) { }
                 return 1;
             }
             if (CoachState() == "coach") break;
             Thread.Sleep(500);
         }
+        if (CoachState() != "coach")
+            Info("Pit Notes is taking longer than usual to start. It is still running in the background.\n\nWhat to do: wait a minute; the dashboard opens by itself. If nothing opens, start \"Pit Notes (console)\" from the Start menu (folder Pit Notes): its window shows what is happening.");
         return 0;
     }
 

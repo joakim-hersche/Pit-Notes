@@ -394,8 +394,25 @@ def save_corner_name(body: dict) -> dict:
             d.pop(str(n), None)
         write_track_names(track_name, d)
     log(f"corner renamed: {track_name} corner {n} -> {label or '(automatic)'} {name}")
-    return {"names": d, "labels": corner_mod.track_labels(OUT / "library", NAMES_DIR, tid, track_name),
+    return {"names": resolved_track_names(track_name), "labels": corner_mod.track_labels(OUT / "library", NAMES_DIR, tid, track_name),
             "goals_updated": sync_goal_labels()}
+
+
+def resolved_track_names(track_name: str) -> dict:
+    """The names a served page applies at load: the names file plus, per corner number of this track's template, the
+    label and name corners.apply_names gives now. Pages look names up by corner number, but names files are keyed by
+    lap position ("_by_position"), so without this a served page fell back to automatic labels and showed other turn
+    numbers than the same page opened as a file."""
+    d = dict(load_track_names(track_name))
+    sessions = (LV.read_library(OUT / "library").get("sessions") or {}).values()
+    for tid in {m.get("track_id") for m in sessions if m.get("track_name") == track_name}:
+        t = corner_mod.load_template(OUT / "library", tid)
+        if not t:
+            continue
+        names = corner_mod.load_names(NAMES_DIR, track_name)
+        for c in corner_mod.apply_names(t["corners"], names, t.get("track_len_m")):
+            d[str(c["n"])] = {"label": c["label"], **({"name": c["name"]} if c.get("name") else {})}
+    return d
 
 
 def sync_goal_labels() -> int:
@@ -745,7 +762,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/names":                         # corner labels of one track: ?track_name=<iRacing TrackName>
             try:
                 with NLOCK:
-                    return self._json({"names": load_track_names((parse_qs(u.query).get("track_name") or [""])[0])})
+                    return self._json({"names": resolved_track_names((parse_qs(u.query).get("track_name") or [""])[0])})
             except ValueError as e:
                 return self._json({"error": f"names file unreadable: {e}"}, 500)
         return super().do_GET()

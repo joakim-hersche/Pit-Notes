@@ -1,10 +1,12 @@
 {
-  "_note": "Labels follow iRacing's own track map since 2026-11-27 (turns layer of https://members-assets.iracing.com/public/track-maps/tracks_limerock_2019/353-limerock-2019-gp/), so they match what iRacing shows; corner names are iRacing's where the map gives one. Keys (our corner numbers) and the telemetry checks in _previous_note are unchanged. iRacing numbers 9 turns: Big Bend T1+T2 (our #1 covers both, so T1-2), T6/T7 are the left-right after Uphill (not detected), so West Bend = T8 and Downhill = T9. Matched by order, direction and position. Label changes: #5 T6 -> T8, #6 T7 -> T9.",
+  "_note": "Labels follow iRacing's own track map since 2026-11-27 (turns layer of https://members-assets.iracing.com/public/track-maps/tracks_limerock_2019/353-limerock-2019-gp/), so they match what iRacing shows; corner names are iRacing's where the map gives one. Keys (our corner numbers) and the telemetry checks in _previous_note are unchanged. iRacing numbers 9 turns: Big Bend T1+T2 (our #1 covers both, so T1-2), T6/T7 are the left-right after Uphill (not detected), so West Bend = T8 and Downhill = T9. Matched by order, direction and position. Label changes: #5 T6 -> T8, #6 T7 -> T9. Since 2026-11-27 the entries are matched by lap position (pct = apex of the verified template corner / track length) instead of by our corner number, so a template detected fresh from other files, with extra or missing corners, still gets the right turns.",
   "_previous_note": "Lime Rock Park, iRacing 'Grand Prix' configuration (TrackName 'limerock 2019 gp', 2.336 km, clockwise, no chicanes). Keys = our detected corner number; label = official turn number, name = corner name, from Lime Rock Park's own 'A Lap of Classic Lime Rock, Turn-by-Turn' (limerock.com/lapoflrp_turnbyturn-2): Big Bend = Turns 1 and 2, Lefthander = T3, Righthander = T4, then No-Name straight, Uphill = T5, West Bend = T6, Downhill = T7 (the NNJR-PCA handout agrees on T1-T5). Our #1 covers both parts of Big Bend, so it is labelled T1-2. Directions checked against telemetry (SteeringWheelAngle, + = left, 16-17 laps, same every lap): 1 right, 2 left, 3 right, 4 right, 5 right, 6 right; positions checked on the GPS map. Confidence: high. Checked 2026-11-24.",
-  "1": {"label": "T1-2", "name": "Big Bend"},
-  "2": {"label": "T3", "name": "Lefthander"},
-  "3": {"label": "T4", "name": "Righthander"},
-  "4": {"label": "T5", "name": "Uphill"},
-  "5": {"label": "T8", "name": "West Bend"},
-  "6": {"label": "T9", "name": "Downhill"}
+  "_by_position": [
+    {"pct": 0.1661, "label": "T1-2", "name": "Big Bend"},
+    {"pct": 0.3039, "label": "T3", "name": "Lefthander"},
+    {"pct": 0.3331, "label": "T4", "name": "Righthander"},
+    {"pct": 0.5069, "label": "T5", "name": "Uphill"},
+    {"pct": 0.6567, "label": "T8", "name": "West Bend"},
+    {"pct": 0.8245, "label": "T9", "name": "Downhill"}
+  ]
 }

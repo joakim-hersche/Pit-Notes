@@ -71,7 +71,7 @@ let MAPMODE = 'delta';
 // ================================================================ driver worksheet
 const dLegend = '<span><i style="background:var(--loss)"></i>you lose</span><span><i style="background:var(--gain)"></i>you gain</span><span><i style="background:var(--ref);height:2px"></i>reference</span>';
 defSheet('driver', 'Driver', () =>
-  PNL('dside', 'aside', 'Session', {cls: 'side', body: `<h3 class="sm">Laps · this session</h3><div class="dim" style="font-size:11px;margin:-2px 0 6px">Click a lap = You · R = use as reference<br>sector blocks: <span style="color:var(--best)">■</span> your best · <span style="color:var(--gain)">■</span> within 0.25 s · <span style="color:var(--warn)">■</span> slower</div><div id="dlaps"></div><div id="dmomw"></div><h3 class="sm" style="margin-top:16px">References · all sessions</h3><div id="drefs"></div><h3 class="sm" style="margin-top:16px">Conditions</h3><div class="cond" id="dcond"></div><div id="dsum"></div>`}) +
+  PNL('dside', 'aside', 'Session', {cls: 'side', body: `<h3 class="sm">Laps · this session</h3><div class="dim" style="font-size:14px;margin:-2px 0 6px">Click a lap = You · R = use as reference<br>sector blocks: <span style="color:var(--best)">tall purple</span> your best · <span style="color:var(--gain)">medium green</span> within 0.25 s · <span style="color:var(--warn)">short yellow</span> slower</div><div id="dlaps"></div><div id="dmomw" class="dx"></div><h3 class="sm dx" style="margin-top:16px">References · all sessions</h3><div id="drefs" class="dx"></div><h3 class="sm dx" style="margin-top:16px">Conditions</h3><div class="cond dx" id="dcond"></div><div id="dsum" class="dx"></div>`}) +
   PNL('traces', 'traces', 'Traces · you vs reference', {pl: `<span id="tleg" class="dim">▲▼ shifts (yellow early, red late)</span><span id="stleg" class="dim" style="color:#b98cff" hidden>┆ stitched-lap joins (red = speed jump)</span><button class="pill" id="evBtn" type="button" title="Lock-ups, wheelspin, kerbs, FFB clipping and setting changes on the speed trace">Events</button><button class="pill" id="moreBtn" type="button">More channels</button>`, body: CHW('traces', true)}) +
   PNL('map', 'map', 'Track map', {pl: `<button class="pill on" data-mm="delta">Gain/loss</button><button class="pill" data-mm="laps">Lines</button><button class="pill" data-mm="speed">Speed</button>${HAS_IDEAL ? '<button class="pill" id="geoBtn" title="Geometric minimum-curvature line (G)">Geo line</button>' : ''}`, body: CHW('map') + `<div class="mleg">${dLegend}</div>`}) +
   PNL('vals', 'vals', '<span id="vh">At cursor</span>', {cls: 'auto', body: '<div class="vals"><table id="vt"></table></div>'}) +
@@ -98,14 +98,14 @@ defSheet('driver', 'Driver', () =>
       const bs = M.best_sectors || [], bestT = M.best;
       const scol = (v, s) => bs[s] == null || v == null ? '#2a303b' : Math.abs(v - bs[s]) < 1e-6 ? 'var(--best)' : (v - bs[s] < 0.25 ? 'var(--gain)' : 'var(--warn)');
       $('dlaps').innerHTML = LAPS.map((l, i) => `<div class="lap ${i === A ? 'you' : ''} ${i === B ? 'ref' : ''} ${l.valid ? '' : 'inv'}" data-i="${i}" title="Click: set You · R button or Shift-click: set Reference">
-        <span class="n">${esc(l.lap)}</span><span class="t">${fmt(l.time)}</span><span class="d">${bestT && l.time === bestT && l.valid ? '<span class="cb">best</span>' : (bestT ? '+' + (l.time - bestT).toFixed(3) : '')}</span><button class="rb" type="button" title="Use as reference">R</button>
-        <div class="secs">${(l.sectors || []).map((v, s) => `<span title="S${s + 1} ${v != null ? v.toFixed(3) : '–'}" style="background:${l.valid ? scol(v, s) : '#2a303b'}"></span>`).join('')}</div>
+        <span class="n">${esc(l.lap)}</span><span class="t">${fmt(l.time)}</span><span class="d">${bestT && l.time === bestT && l.valid ? '<span class="cb">best</span>' : (bestT ? '+' + (l.time - bestT).toFixed(3) + ' s' : '')}</span><button class="rb" type="button" title="Use as reference">R</button>
+        <div class="secs">${(l.sectors || []).map((v, s) => `<span title="S${s + 1} ${v != null ? v.toFixed(3) : '–'}" style="background:${l.valid ? scol(v, s) : '#2a303b'};height:${l.valid ? (scol(v, s) === 'var(--best)' ? 9 : scol(v, s) === 'var(--gain)' ? 6 : 3) : 3}px"></span>`).join('')}</div>
         ${l.valid && !isClean(l) ? '<div class="fl" title="More than 5 % slower than your best lap: left out of averages, spreads and focus corners">slow lap · not used for averages</div>' : ''}${(l.flags || []).length ? `<div class="fl">${l.flags.map(esc).join(' · ')}</div>` : ''}${l.shift_summary ? `<div class="fl2" title="Upshifts: median RPM · early / late against the best upshift rpm measured from your full-throttle data (Technique sheet); the shift light where there is not enough data">upshifts at ${l.shift_summary.up_rpm_median != null ? l.shift_summary.up_rpm_median : '–'} rpm ·<span class="${l.shift_summary.up_early ? 'w' : ''}">${l.shift_summary.up_early == null ? '–' : l.shift_summary.up_early} early</span> · <span class="${l.shift_summary.up_late ? 'w' : ''}">${l.shift_summary.up_late == null ? '–' : l.shift_summary.up_late} late</span>${l.moments_count ? ` · <span class="w">${l.moments_count} moment${l.moments_count > 1 ? 's' : ''}</span>` : ''}</div>` : ''}</div>`).join('');
       const g = i => { const d = INFO[A].time - INFO[i].time; return `<span class="g ${d < 0 ? 'p' : ''}" title="Your selected lap (You) compared with this lap: + = you are slower">${Math.abs(d) < 0.0005 ? 'same' : 'you ' + (d > 0 ? '+' : '−') + Math.abs(d).toFixed(3) + ' s'}</span>`; };
       const rlAll = refIdx.concat([A, B].filter((i, q, arr) => INFO[i].src === 'xs' && arr.indexOf(i) === q)), key = refKey(rlAll);
       const rl = DRALL ? rlAll : rlAll.filter(i => key.has(i) || i === A || i === B), more = rlAll.length - rl.length;
       $('drefs').innerHTML = (rl.length ? rl.map(i => `<div class="ref2 ${i === B ? 'sel' : ''} ${i === A ? 'you' : ''}" data-i="${i}" title="Click: set Reference · Shift-click: set You${INFO[i].virtual ? '\n' + esc(segSources(i)) : ''}"><span class="tagc">${esc(INFO[i].virtual ? vlabel(i) : INFO[i].src === 'xs' ? 'Other session' : tagOf(i))}</span><span></span><b>${fmt(INFO[i].time)}</b>${g(i)}<em>${esc(INFO[i].driver)} · ${esc(shortCar(INFO[i].car))} · ${esc(dShort(INFO[i].date))}${INFO[i].src === 'xs' ? ' · lap ' + esc(INFO[i].lap) : ''}${INFO[i].kind !== 'other' && INFO[i].car !== M.car && INFO[i].car_class && M.car_class && INFO[i].car_class !== M.car_class ? ` · <span class="w" title="Different car class: for interest only, not a target">${esc(INFO[i].car_class)}, other class</span>` : ''}</em></div>`).join('')
-        : '<div class="mut" style="font-size:12px">No reference laps from other sessions yet.</div>')
+        : '<div class="mut" style="font-size:14px">No reference laps from other sessions yet.</div>')
         + (more > 0 || DRALL ? `<button class="pill" type="button" id="drMore" style="margin-top:6px">${DRALL ? 'Only the main ones' : `All references (${rlAll.length})`}</button>` : '');
       const med = median(LAPS.filter(l => l.valid).map(l => l.time));
       $('dcond').innerHTML = [['Air / track', M.air_c != null ? `${M.air_c.toFixed(1)}° / ${M.track_c != null ? M.track_c.toFixed(1) : '–'}°` : '–'], ['Setup', esc(setupName || '–')],
@@ -121,14 +121,14 @@ defSheet('driver', 'Driver', () =>
         return;
       }
       const cm = DV.cm, maxL = Math.max(0.001, ...cm.map(m => Math.abs(m.sloss)));
-      let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th class="l">Time vs ref</th><th>You brake</th><th>Min speed km/h (you / ref)</th><th>Gear at apex</th><th title="Speed 100 m after the apex, you compared with the reference">Exit speed vs ref</th><th title="Seconds from the apex until full throttle (you / ref)">Apex to full throttle s (you / ref)</th><th class="l">What changed</th></tr></thead><tbody>';
+      let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th class="l">Time vs ref</th><th>Brake point</th><th>Min speed km/h (you / ref)</th><th class="dx">Gear at apex</th><th class="dx" title="Speed 100 m after the apex, you compared with the reference">Exit speed vs ref</th><th class="dx" title="Seconds from the apex until full throttle (you / ref)">Apex to full throttle s (you / ref)</th><th class="l dx">What changed</th></tr></thead><tbody>';
       for (const ci of RANK) {
         const m = cm[ci], bd = m.bd, ed = m.exA - m.exB;
         h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)} <span class="dim">${Math.round(C[ci].apex_m)} m</span></td>
         <td class="l ${m.sloss > 0 ? 'cl' : 'cg'}" style="width:190px">${vsRef(m.sloss)}<span class="bar" style="width:${Math.abs(m.sloss) / maxL * 80}px;background:${m.sloss > 0 ? 'var(--loss)' : 'var(--gain)'}"></span></td>
-        <td>${bdText(m, 1)}</td>
-        <td><span class="cy">${n1(m.minA)}</span> / <span class="cr">${n1(m.minB)}</span></td><td>${gearPair(m)}</td><td class="${ed < 0 ? 'cl' : 'cg'}">${sgn(ed, 1)} km/h</td>
-        <td><span class="cy">${m.thrA.toFixed(2)}</span> / <span class="cr" ${m.thrB == null ? 'title="The reference has no pedal data (another driver, recorded live: speed only)"' : ''}>${m.thrB == null ? 'no data' : m.thrB.toFixed(2)}</span></td><td class="l ins">${insight(m)}</td></tr>`;
+        <td>${bdText(m, 1, 2)}</td>
+        <td><span class="cy">${n1(m.minA)}</span> / <span class="cr">${n1(m.minB)}</span></td><td class="dx">${gearPair(m)}</td><td class="dx ${ed < 0 ? 'cl' : 'cg'}">${sgn(ed, 1)} km/h ${ed < 0 ? 'slower' : 'faster'}</td>
+        <td class="dx"><span class="cy">${m.thrA.toFixed(2)}</span> / <span class="cr" ${m.thrB == null ? 'title="The reference has no pedal data (another driver, recorded live: speed only)"' : ''}>${m.thrB == null ? 'no data' : m.thrB.toFixed(2)}</span></td><td class="l ins dx">${insight(m)}</td></tr>`;
       }
       $('ctbl').innerHTML = h + '</tbody></table>';
     }
@@ -150,7 +150,7 @@ function refKey(list) {
 function insight(m) {
   const p = [], bd = m.bd, flatRef = m.PB.kink && !m.PA.kink;
   if (flatRef) p.push('<b>the reference takes it flat, you lift or brake</b>');
-  else if (!m.bdNone && Math.abs(bd) >= 4) p.push(`brake <b>${bdText(m, 4)}</b>`);
+  else if (!m.bdNone && m.youB && m.refB && Math.abs(bd) >= 4) p.push(`brake <b>${bdText(m, 4)}</b>`);
   if (m.PA.gear != null && m.PB.gear != null && m.PA.gear !== m.PB.gear && INFO[A].car === INFO[B].car) p.push(`apex in <b>gear ${m.PA.gear}</b> (ref ${m.PB.gear})`);
   const md = m.minA - m.minB; if (Math.abs(md) >= 0.4) p.push(`min speed <b>${sgn(md, 1)} km/h</b>`);
   const ed = m.exA - m.exB; if (Math.abs(ed) >= 0.8) p.push(`exit <b>${sgn(ed, 1)} km/h</b>`);

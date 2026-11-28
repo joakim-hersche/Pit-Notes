@@ -74,11 +74,19 @@
       if ((SU.drivers || []).length) h += `<span class="k" style="margin-top:6px">Found in your telemetry</span><div style="margin:0 0 14px">${SU.drivers.map(d => `<button type="button" class="pick ${d.name === SUVAL ? 'on' : ''}" data-pick="${esc(d.name)}">${esc(d.name)}<span>${d.sessions} session${d.sessions === 1 ? '' : 's'}</span></button>`).join('')}</div>`;
       h += `<span class="k">${(SU.drivers || []).length ? 'Or type it' : 'Name'}</span><input type="text" maxlength="60" placeholder="e.g. Max Muster" autocomplete="off" spellcheck="false" value="${esc(SUVAL)}">`;
       if (SUMSG) h += `<p class="warn" style="margin:10px 0 0">${esc(SUMSG)}</p>`;
+      h += `<p class="dim" style="margin:14px 0 0">Not sure yet? Later closes this box and does not save anything. It comes back the next time you open Pit Notes, until a name is saved. You can change the name any time: Coach (top right), then iRacing name, then Change.</p>`;
     }
-    if (noFiles) h += `<div style="margin-top:${SUNAME ? 24 : 0}px"><span class="k">Telemetry</span><p class="warn" style="margin:0 0 8px">No telemetry files found yet.</p>
-      <p>iRacing saves a file each time you get in the car, but only when telemetry recording is on. Setup switches it on (<span style="font-family:Consolas,monospace">irsdkAutoLogDisk</span> in iRacing's app.ini). Close iRacing and start it again, drive a few laps and get back to the garage. You can also press Alt+L in iRacing to record by hand.</p>
-      <p>The files should appear in:<br><b style="color:#f2f4f7;word-break:break-all">${esc(folder)}</b></p>
-      <p class="dim">Still empty? Run Setup again. If your files are in another folder, see the README.</p></div>`;
+    if (noFiles) h += `<div style="margin-top:${SUNAME ? 24 : 0}px"><span class="k">No sessions yet</span>
+      <p style="margin:0 0 4px"><b style="color:#f2f4f7">What happens next</b></p>
+      <p style="margin:0 0 2px">1. In iRacing, drive 5 or more clean laps in any session. A clean lap is a full lap at your normal pace: not an in-lap or out-lap, and no big off or spin.</p>
+      <p style="margin:0 0 2px">2. Get out of the car (back to the garage). iRacing then saves a telemetry file, its recording of your drive.</p>
+      <p>3. About a minute later the session appears here by itself. You do not need to click anything.</p>
+      <p style="margin:18px 0 4px"><b style="color:#f2f4f7">Nothing after a few minutes?</b> Two usual causes:</p>
+      <p style="margin:0 0 2px"><b style="color:#f2f4f7">Recording is off.</b> Open the folder below and look for files ending in .ibt with today's date. None there? Close iRacing completely, run Setup.exe again (it turns recording on), start iRacing and drive again. You can also press Alt+L in iRacing to record by hand.</p>
+      <p style="margin:0 0 2px"><b style="color:#f2f4f7">Your files are somewhere else.</b> Pit Notes looks in:</p>
+      <p style="margin:0 0 6px"><b style="color:#f2f4f7;word-break:break-all">${(t.folders.length ? t.folders.map(f => esc(f.path) + (f.exists ? '' : ' (not found)')) : [esc(folder)]).join('<br>')}</b></p>
+      <p>If your .ibt files are in another folder, copy them into the first folder above. They show up within a minute.</p>
+      <p class="dim">Pit Notes keeps running in the background after you close this box. To stop it: Coach (top right), then Quit coach.</p></div>`;
     h += `<div class="acts">${SUNAME ? '<button type="button" data-s="save">Save</button>' : ''}<button type="button" data-s="later">${SUNAME ? 'Later' : 'Close'}</button></div></div>`;
     setup.innerHTML = h; setup.hidden = false;
     const inp = setup.querySelector('input'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
@@ -125,12 +133,12 @@
       <div class="row">${quitAsk ? '<span>Stop the coach?</span><button type="button" data-a="quityes">Yes, quit</button><button type="button" data-a="quitno">Cancel</button>' : '<button type="button" data-a="quit">Quit coach</button><span class="dim">stops live coaching' + (feat('overlay') ? ' and the overlays' : '') + '</span>'}</div>
       ${quitMsg ? `<div class="warn">${esc(quitMsg)}</div>` : ''}`;
   const youHtml = () => !SU ? '' : kv('iRacing name', SU.name ? `<span>${esc(SU.name)}</span><button type="button" data-a="name">Change…</button>` : '<span class="warn">not set</span><button type="button" data-a="name">Set…</button>')
-    + (tel().files === 0 ? kv('Telemetry', '<span class="warn">no files found</span><button type="button" data-a="tel">What to do</button>') : '');
+    + (tel().files === 0 ? kv('Telemetry', '<span class="warn">none found yet</span><button type="button" data-a="tel">What to do next</button>') : '');
   const pretty = k => String(k || '').split('+').map(p => p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)).join('+');
 
   function status() {
     const s = LV && LV.state;
-    if (!LV || !LV.engine) return ['#5b6474', 'Live coach off'];
+    if (!LV || !LV.engine) return ['#5b6474', 'Not reading iRacing (live coach off)'];
     if (!s || !s.connected) return ['#ffc24d', 'Waiting for iRacing'];
     const ss = s.session || {};
     return ['#2fd27c', `Live · ${ss.session_type || ''} · ${ss.car || ''} · ${ss.track || ''}`];
@@ -141,6 +149,7 @@
     if (pop.hidden) return;
     const rt = (OV && OV.runtime) || {}, s = LV && LV.state, goal = s && s.goal;
     let h = `<button class="x" type="button" data-a="close" title="Close">×</button><h4>Status</h4><div class="stat"><i style="background:${col}"></i><span>${esc(txt)}</span></div>`;
+    h += `<div class="dim" style="margin-top:6px">Pit Notes is running in the background. To stop it, use Quit coach at the bottom of this menu.</div>`;
     if (s && s.connected) h += `<div class="dim" style="margin-top:6px">${goal ? `Goal: <b style="color:#f2f4f7">${esc(goal.corner_label)}</b>${s.score && s.score.of ? ` · ${s.score.hits} of last ${s.score.of}` : ''}` : 'No goal for this car + track yet (Corners → Set as goal).'}${s.coach_allowed === false && OV && OV.practice_only ? ' · <span class="warn">coach hidden: not a practice session</span>' : ''}</div>`;
     h += `<div style="margin-top:16px">${youHtml()}</div>`;
     if (!OV) { pop.innerHTML = h + (feat('overlay') ? `<p class="warn" style="margin:18px 0 0">In-car overlay not running${WHY ? ': ' + esc(WHY) : ''}.</p>` : '') + helpHtml(); return; }

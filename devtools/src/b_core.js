@@ -222,8 +222,10 @@ function idealOffset(s) {
   return out;
 }
 // brake point you vs reference in words; opponent laps (no pedals) are estimates from their speed
-const bdText = (m, thr) => m.bdNone ? '<span class="dim" title="The opponent lap has no brake data and no clear slowing before this corner">no data</span>'
-  : Math.abs(m.bd) < thr ? 'same' : `${noPedals(B) ? '≈' : ''}${Math.abs(m.bd).toFixed(0)} m ${m.bd > 0 ? 'earlier' : 'later'}`;
+// mode 0 "8 m earlier", 1 "you brake 8 m earlier", 2 adds where both brake points are (metres from the start line). A lap that only lifted has no brake point: nothing is compared.
+const bdText = (m, thr, mode = 0) => m.bdNone ? '<span class="dim" title="The opponent lap has no brake data and no clear slowing before this corner">no data</span>'
+  : !m.youB && !m.refB ? 'no braking' : !m.youB ? 'you did not brake' : !m.refB ? 'reference did not brake'
+  : Math.abs(m.bd) < thr ? 'same' : `${mode ? 'you brake ' : ''}${noPedals(B) ? '≈' : ''}${Math.abs(m.bd).toFixed(0)} m ${m.bd > 0 ? 'earlier' : 'later'}${mode > 1 ? ` <span class="dim">(${Math.round(m.PA.kb * STEP)} m vs ${Math.round(m.PB.kb * STEP)} m from the start line)</span>` : ''}`;
 let DV = null, RANK = [];
 function derived() {
   const a = S[A], b = S[B], n = Math.min(a.t.length, b.t.length);
@@ -253,6 +255,7 @@ function cornerMetric(ci, dv) {
   const dEnd = k1 >= n - 1 ? INFO[A].time - INFO[B].time : d[k1];
   o.entry = d[kaR] - d[k0]; o.exit = d[kx] - d[kaR]; o.straight = dEnd - d[kx]; o.sloss = dEnd - d[k0];
   o.bd = (PB.kb - PA.kb) * STEP;               // + = you brake earlier
+  o.youB = !PA.kink && peakBrake(a, PA) >= 10; o.refB = !PB.kink && (noPedals(B) || peakBrake(b, PB) >= 10);   // real braking: 10 % pedal or more between brake point and apex
   o.bdNone = noPedals(B) && PB.kb >= PB.ka - Math.round(5 / STEP);   // opponent lap: no clear slowing found, so no brake point
   o.minA = a.v[PA.ka]; o.minB = b.v[PB.ka];
   const e = Math.round(100 / STEP);

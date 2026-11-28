@@ -13,7 +13,7 @@ function brakeStats(i, ci) {
   return BSC[key] = {kb, ka, pk, ke, peak: s.brk[pk], dur: s.t[ke] - s.t[kb], rel: s.t[ke] - s.t[pk], absPct: s.abs ? absN / Math.max(1, ke - kb + 1) * 100 : null, ev, vb: s.v[kb], apexBrk: s.brk[ka], decel: -dec};
 }
 const pr = (a, b, f) => `<span class="cy">${a == null ? '–' : f(a)}</span> / <span class="cr">${b == null ? '–' : f(b)}</span>`;
-const isKink = ci => { const m = DV.cm[ci]; return !!(m.PA.kink && m.PB.kink); };
+const isKink = ci => { const m = DV.cm[ci]; return !(m.youB || m.refB); };   // nobody braked: flat or lift only
 function iqHeat() {
   if (!HASIQ) return '<div class="hint">No input-quality data in this file.</div>';
   const sc = {}; for (const q of IQ_DEF) { let mx = 0; C.forEach((_, ci) => { const a = iqOf(A, ci), b = iqOf(B, ci); if (a && b && a[q.k] != null && b[q.k] != null) mx = Math.max(mx, Math.abs(a[q.k] - b[q.k])); }); sc[q.k] = mx || 1; }
@@ -42,12 +42,12 @@ defSheet('braking', 'Braking', () =>
     draw() {
       if (!this.built || !DV || !NC) return;
       const nat = C.map((_, i) => i), st = ci => [brakeStats(A, ci), brakeStats(B, ci)];
-      $('bclistb').innerHTML = clistHTML(ci => isKink(ci) ? 'kink · no braking zone' : `brake ${Math.round(st(ci)[0].kb * STEP)} m · ${st(ci)[0].vb.toFixed(0)} km/h`, ci => `<span class="dim">${bdText(DV.cm[ci], 3)}</span>`, ci => DV.cm[ci].bd, nat, true);
-      let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th>Brake point m</th><th>You brake</th><th>Speed at brake</th><th>Peak brake %</th><th>Duration s</th><th>Peak → release s</th><th title="Brake pressure still applied exactly at the apex (minimum speed point). Trail braking usually ends just before it, so 0 here is normal: see Trail braking in Input quality">Brake still on at apex %</th><th>Peak decel g</th><th>ABS % of braking</th><th>Lock-ups / wheelspin</th></tr></thead><tbody>';
+      $('bclistb').innerHTML = clistHTML(ci => isKink(ci) ? 'no braking zone' : `brake ${Math.round(st(ci)[0].kb * STEP)} m · ${st(ci)[0].vb.toFixed(0)} km/h`, ci => `<span class="dim">${bdText(DV.cm[ci], 3, 1)}</span>`, ci => DV.cm[ci].youB && DV.cm[ci].refB ? DV.cm[ci].bd : 0, nat, true);
+      let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th>Brake point (m from the start line)</th><th>You vs reference</th><th>Speed at brake</th><th>Peak brake %</th><th>Duration s</th><th>Peak → release s</th><th title="Brake pressure still applied exactly at the apex (minimum speed point). Trail braking usually ends just before it, so 0 here is normal: see Trail braking in Input quality">Brake still on at apex %</th><th>Peak decel g</th><th>ABS % of braking</th><th>Lock-ups / wheelspin</th></tr></thead><tbody>';
       for (const ci of nat) {
         const [x, y] = st(ci), bd = DV.cm[ci].bd, f0 = v => v.toFixed(0), f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
-        if (isKink(ci)) { h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td colspan="10" class="l dim">kink: flat or lift only, no braking zone (apex ${pr(DV.cm[ci].minA, DV.cm[ci].minB, f1)} km/h)</td></tr>`; continue; }
-        h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td>${pr(x.kb * STEP, y.kb * STEP, f0)}</td><td class="dim">${bdText(DV.cm[ci], 3)}</td><td>${pr(x.vb, y.vb, f1)}</td><td>${pr(x.peak, y.peak, f0)}</td><td>${pr(x.dur, y.dur, f2)}</td><td>${pr(x.rel, y.rel, f2)}</td><td>${pr(x.apexBrk, y.apexBrk, f0)}</td><td>${pr(x.decel, y.decel, f2)}</td>
+        if (isKink(ci)) { h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td colspan="10" class="l dim">no braking by either lap (flat or a lift only) (apex ${pr(DV.cm[ci].minA, DV.cm[ci].minB, f1)} km/h)</td></tr>`; continue; }
+        h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td>${pr(DV.cm[ci].youB ? x.kb * STEP : null, DV.cm[ci].refB ? y.kb * STEP : null, f0)}</td><td class="dim">${bdText(DV.cm[ci], 3, 2)}</td><td>${pr(x.vb, y.vb, f1)}</td><td>${pr(x.peak, y.peak, f0)}</td><td>${pr(x.dur, y.dur, f2)}</td><td>${pr(x.rel, y.rel, f2)}</td><td>${pr(x.apexBrk, y.apexBrk, f0)}</td><td>${pr(x.decel, y.decel, f2)}</td>
           <td>${pr(x.absPct, y.absPct, f0).replace(/–/g, 'n/a')}</td><td>${pr(x.ev.length, y.ev.length, v => '' + v)}</td></tr>`;
       }
       $('btabb').innerHTML = (noPedals(B) ? '<div class="hint" style="padding:4px 0 8px">The reference is an opponent lap recorded live: speed only, so its brake values are empty and its brake point (≈) is estimated from where it slows down.</div>' : '') + h + '</tbody></table>';

@@ -31,6 +31,7 @@ foreach ($f in $files) { Copy-Item (Join-Path $root $f) $app }
 Get-ChildItem $root -Filter "LICENSE*" -File | ForEach-Object { Copy-Item $_.FullName $app }   # the project's licence, once the owner has chosen one
 foreach ($d in "tracks", "tracks_names") { Copy-Item (Join-Path $root $d) $app -Recurse }
 Get-ChildItem $app -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+Copy-Item (Join-Path $PSScriptRoot "Uninstall.ps1") $app          # Setup copies it into the install folder; the Start menu entry "Uninstall Pit Notes" runs it
 
 # Overlay defaults from my settings, minus my button box mapping.
 # (coach_settings.json is not in the repository: without it the overlay's built-in defaults apply.)

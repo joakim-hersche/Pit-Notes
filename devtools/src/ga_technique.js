@@ -21,7 +21,7 @@ const tqOf = (i, ci) => {
 const HASTQ = S.some(s => s.tq && s.tq.length);
 // metric: key, label, unit, decimals, words for (you - ref) > 0 / < 0, "same" below eps
 const TQ_DEF = [
-  {k: 'brake_m', lbl: 'Brake point', u: 'm', dp: 0, w: ['later', 'earlier'], eps: 3},
+  {k: 'brake_m', lbl: 'Brake point (m from the start line)', u: 'm', dp: 0, w: ['you brake later', 'you brake earlier'], eps: 3},
   {k: 'entry_kmh', lbl: 'Speed at the brake point', u: 'km/h', dp: 0, w: ['faster', 'slower'], eps: 1.5},
   {k: 'peak_brk', lbl: 'Peak brake', u: '%', dp: 0, w: ['more', 'less'], eps: 4},
   {k: 'abs_pct', lbl: 'ABS active, share of braking', u: '%', dp: 0, w: ['more', 'less'], eps: 8},
@@ -53,6 +53,7 @@ function tqAdvice(ci) {
   const a = tqOf(A, ci), b = tqOf(B, ci), out = [];
   if (!a) return out;
   const has = k => a[k] != null && b && b[k] != null;
+  const hasB = () => has('brake_m') && has('peak_brk') && a.peak_brk >= 10 && b.peak_brk >= 10;   // a brake point under 10 % pedal is a lift: nothing to compare
   const hist = gearHistory(ci), histOk = !!(hist && hist.best && hist.best.gear === a.gear);   // your history already backs your gear
   const alone = !b && DV.cm[ci].sloss >= 0.05;   // no ref data (e.g. an optimal lap cut from unloaded laps): absolute tips only where time is lost
   if (a.brk_turnin != null && a.brk_turnin >= 80 && (has('brk_turnin') ? b.brk_turnin <= a.brk_turnin - 25 : alone))
@@ -60,12 +61,12 @@ function tqAdvice(ci) {
   if (has('abs_pct') && a.abs_pct >= 50 && a.abs_pct >= b.abs_pct + 20)
     out.push({s: (a.abs_pct - b.abs_pct) * 0.6, t: `ABS on for <b>${a.abs_pct} % of the braking</b> (ref ${b.abs_pct} %): a little less pedal at the peak.`});
   if (has('release_m') && a.release_m >= 25 && a.release_m - b.release_m >= 20)
-    out.push({s: a.release_m - b.release_m, t: `Off the brake <b>${a.release_m} m before the apex</b> (ref ${b.release_m} m): trail brake longer, closer to the apex.`});
+    out.push({s: a.release_m - b.release_m, t: `Off the brake <b>${a.release_m} m before the apex</b> (ref ${b.release_m} m): keep a little brake on while you turn in, easing off towards the apex.`});
   if (a.coast_s != null && a.coast_s >= 0.5 && (has('coast_s') ? a.coast_s - b.coast_s >= 0.3 : alone))
     out.push({s: (a.coast_s - (b && b.coast_s != null ? b.coast_s : 0)) * 60, t: `<b>Coasting ${a.coast_s.toFixed(1)} s</b> between brake and throttle${has('coast_s') ? ` (ref ${b.coast_s.toFixed(1)} s)` : ''}: brake later or pick up the throttle sooner.`});
-  if (has('brake_m') && b.brake_m - a.brake_m >= 15)
+  if (hasB() && b.brake_m - a.brake_m >= 15)
     out.push({s: (b.brake_m - a.brake_m) * 0.8, t: `Braking <b>${b.brake_m - a.brake_m} m earlier</b> than the ref: try a later brake point.`});
-  if (has('brake_m') && a.brake_m - b.brake_m >= 6 && has('min_kmh') && a.min_kmh < b.min_kmh - 2)
+  if (hasB() && a.brake_m - b.brake_m >= 6 && has('min_kmh') && a.min_kmh < b.min_kmh - 2)
     out.push({s: (a.brake_m - b.brake_m), t: `Braking <b>${a.brake_m - b.brake_m} m later</b> but ${(b.min_kmh - a.min_kmh).toFixed(0)} km/h slower at the apex: the late brake costs the corner.`});
   if (has('gear') && a.gear !== b.gear && sameCar() && !histOk && has('full_m') && a.full_m - b.full_m >= 15)
     out.push({s: a.full_m - b.full_m, t: `<b>${ordinal(b.gear)} at the apex</b> (ref) gives full throttle ${a.full_m - b.full_m} m sooner here (${b.full_m} m vs your ${a.full_m} m after the apex in ${ordinal(a.gear)}).`});
@@ -112,14 +113,17 @@ function shiftHTML() {
 function tqAdvHTML() {
   if (NOREF) return fvtAdvHTML();
   if (!HASTQ) return '<div class="hint">No technique data in this file (rebuild the workbook).</div>';
-  let h = C.some((_, ci) => tqOf(B, ci)) ? '' : (noPedals(B) ? '<div class="hint" style="padding:4px 0 8px">The reference is an opponent lap recorded live: speed, gear and steering only, no pedals, so there is no technique data for it. Pick one of your own laps in the orange box at the top for the full comparison; until then only corners where you lose time get tips.</div>' : '<div class="hint" style="padding:4px 0 8px">The reference is a virtual lap glued together from best pieces, so it has no technique data. Pick a real lap in the orange box at the top for the full comparison; until then only corners where you lose time get tips.</div>'), quiet = [];
-  for (const ci of RANK) {   // time-lost order; every losing corner is listed, and the first line is the same story the Summary leads with (cornerStory)
-    const adv = tqAdvice(ci), m = DV.cm[ci], st = m.sloss > 0.02 ? cornerStory(ci) : null;
-    if (!adv.length && !st) { quiet.push(ci); continue; }
-    const tips = adv.filter(x => !(st && st.cause && st.cause.tip === x)).slice(0, st ? 2 : 3);
-    h += `<div class="tqc ${ci === selC ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(C[ci].label)}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${focBadge(ci)}<span class="${m.sloss > 0.02 ? 'cl' : m.sloss < -0.02 ? 'cg' : 'dim'}">${vsRef(m.sloss, 2)}</span></div><ul>${st ? `<li>${st.line}</li>` : ''}${tips.map(x => `<li>${x.t}</li>`).join('')}</ul></div>`;
+  let h = C.some((_, ci) => tqOf(B, ci)) ? '' : (noPedals(B) ? '<div class="hint" style="padding:4px 0 8px">The reference is an opponent lap recorded live: speed, gear and steering only, no pedals, so there is no technique data for it. Pick one of your own laps in the orange box at the top for the full comparison; until then only corners where you lose time get tips.</div>' : '<div class="hint" style="padding:4px 0 8px">The reference is a made-up lap glued together from your best pieces, so it has no technique data. Pick a real lap in the orange box at the top for the full comparison; until then only corners where you lose time get tips.</div>'), quiet = [];
+  const first = workOn().ci, order = (first >= 0 ? [first] : []).concat(RANK.filter(ci => ci !== first));   // the corner the Summary names comes first, then biggest loss first
+  for (const ci of order) {
+    const adv = tqAdvice(ci), m = DV.cm[ci], st = m.sloss > 0.02 ? cornerStory(ci) : null, ad = ci === first || st ? adviceFor(ci) : null;
+    if (!adv.length && !st && !ad) { quiet.push(ci); continue; }
+    const tips = adv.filter(x => !(ad && ad.cause && ad.cause.tip === x)).slice(0, st || ad ? 2 : 3);
+    h += `<div class="tqc ${ci === selC ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(cLab(ci))}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${ci === first ? '<span class="stt">start here</span>' : ''}${focBadge(ci)}<span class="${m.sloss > 0.02 ? 'cl' : m.sloss < -0.02 ? 'cg' : 'dim'}">${vsRef(m.sloss, 2)}</span></div>`
+      + (st ? `<div class="tqw">${st.where}.</div>` : '') + (ad ? (ad.do ? `<div class="tqd"><b>Change:</b> ${ad.do}.</div>` : `<div class="tqd">${ad.head}</div>`) + ad.evBlock : '')   // a plan corner has the plan's headline, not a lap-pair "do"
+      + (tips.length ? `<ul class="dx">${tips.map(x => `<li>${x.t}</li>`).join('')}</ul>` : '') + '</div>';
   }
-  if (quiet.length) h += `<div class="hint" style="padding:8px 0">No time lost and no technique difference: ${quiet.map(ci => `<a data-c="${ci}">${esc(C[ci].label)}</a>`).join(', ')}.</div>`;
+  if (quiet.length) h += `<div class="hint dx" style="padding:8px 0">No time lost and no technique difference: ${quiet.map(ci => `<a data-c="${ci}">${esc(C[ci].label)}</a>`).join(', ')}.</div>`;
   return h || '<div class="hint">No clear technique difference to the reference in any corner.</div>';
 }
 // 'All my laps': what your fastest lap did differently from your typical clean lap (median of the others), per corner
@@ -147,7 +151,7 @@ function fvtAdvHTML() {
 }
 const TQ_LAPS = ['brake_m', 'entry_kmh', 'brk_turnin', 'trail_s', 'coast_s', 'min_kmh', 'gear', 'full_m'];
 function tqLapsHTML() {
-  const cols = [{h: 'Segment s', tip: 'Time from this corner\'s brake point to the next one', f: i => segTime(i, selC), dp: 2}]
+  const cols = [{h: 'Corner time s', tip: 'Time from this corner\'s brake point to the next one', f: i => segTime(i, selC), dp: 2}]
     .concat(TQ_LAPS.map(k => TQ_DEF.find(q => q.k === k)).map(q => ({h: q.lbl.replace(/ \(.*\)/, '') + (q.u && q.k !== 'gear' ? ' ' + q.u : ''), tip: q.tip, f: i => (tqOf(i, selC) || {})[q.k], dp: q.k === 'gear' ? null : q.dp})));
   return lapsTableHTML(selC, cols);
 }
@@ -158,11 +162,13 @@ function tqDetHTML() {
   let h = '<table class="tbl"><thead><tr><th class="l">Measure</th><th>You</th><th>Ref</th><th>You vs ref</th></tr></thead><tbody>';
   for (const q of TQ_DEF) {
     const x = a ? a[q.k] : null, y = b ? b[q.k] : null;
+    if (q.k === 'brake_m') { const lx = a && a.peak_brk != null && a.peak_brk < 10, ly = b && b.peak_brk != null && b.peak_brk < 10; if (lx || ly) { h += `<tr><td class="l">${esc(q.lbl)}</td><td class="cy">${lx ? 'lift only' : tqVal(q, x)}</td><td class="cr">${ly ? 'lift only' : tqVal(q, y)}</td><td><span class="dim">–</span></td></tr>`; continue; } }
     if (x == null && y == null) continue;
-    h += `<tr><td class="l"${q.tip ? ` title="${esc(q.tip)}"` : ''}>${esc(q.lbl)}</td><td class="cy">${tqVal(q, x)}</td><td class="cr">${tqVal(q, y)}</td><td>${tqDiff(q, x, y)}</td></tr>`;
+    h += `<tr class="${TQ_ESS.includes(q.k) ? "" : "dx"}"><td class="l"${q.tip ? ` title="${esc(q.tip)}"` : ''}>${esc(q.lbl)}</td><td class="cy">${tqVal(q, x)}</td><td class="cr">${tqVal(q, y)}</td><td>${tqDiff(q, x, y)}</td></tr>`;
   }
   return h + '</tbody></table>' + (a && a.brake_m == null ? '<div class="hint">No braking zone (flat or a lift only).</div>' : '');
 }
+const TQ_ESS = ["brake_m", "apex_m", "min_kmh", "full_m", "coast_s", "trail_s"];   // rows of the corner table shown without "Show details"
 const TQ_ALL = ['brk_turnin', 'abs_pct', 'trail_s', 'release_m', 'coast_s', 'gear', 'min_kmh', 'full_m'];
 function tqAllHTML() {
   const defs = TQ_ALL.map(k => TQ_DEF.find(q => q.k === k));
@@ -189,7 +195,7 @@ function tqGearHTML() {
   } else h += '<div class="hint">No gear history for this corner yet.</div>';
   return h + shiftHTML();
 }
-HELP.tqadv = ['Corners in order of time lost to the reference. Each losing corner starts with where in the corner the time goes (entry, exit or the straight after) and the measured cause, the same line the Summary leads with. Then up to two plain tips from the measurements: brake at turn-in, ABS, brake release before the apex, coasting, brake point, gear and throttle.',
+HELP.tqadv = ['The corner marked "start here" is the one the Summary names as the next step; the others follow in order of time lost to the reference. Each card says where in the corner the time goes (entry, exit or the straight after), what to change, and the numbers that change comes from (you against the reference). "Show details" adds more tips from the measurements: brake at turn-in, ABS, brake release before the apex, coasting, gear and throttle.',
   'Tips compare You with the reference lap. The last kind ("Your history") comes from all your clean laps on this track with this car.',
   'Thresholds are coarse on purpose: a single lap has noise, so look for tips that come back on several laps.'];
 HELP.tqdet = ['Every measurement of the selected corner for You and the reference, and the difference in words.',
@@ -202,15 +208,15 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #sh-technique{grid-template-columns:minmax(360px,24vw) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"tadv tall tall" "tadv tdet tgear"}
 #p-tqall .pb{max-height:46vh}
 .tqc{padding:7px 6px 6px;border-top:1px solid var(--line);cursor:pointer}.tqc:hover{background:#12161d}.tqc.on .tqt b{color:var(--loss)}
-.tqt{display:flex;gap:8px;align-items:baseline;font-size:12.5px}.tqt>span:last-child{margin-left:auto;white-space:nowrap;font-size:12px}
-.tqc ul{margin:4px 0 0;padding-left:16px;font-size:12px;color:#c9ced8}.tqc li{margin:2px 0}.tqc li b{color:var(--fg);font-weight:600}
+.tqt{display:flex;gap:8px;align-items:baseline;font-size:14px}.tqt>span:last-child{margin-left:auto;white-space:nowrap;font-size:14px}
+.tqc ul{margin:4px 0 0;padding-left:16px;font-size:14px;color:#c9ced8}.tqc li{margin:2px 0}.tqc li b{color:var(--fg);font-weight:600}
 #tqadvb .hint a{color:var(--you);cursor:pointer}.tqh{margin:6px 0 6px}#tqgearb td.w{color:var(--warn);font-weight:600}
 @media (min-width:3000px){#sh-technique{grid-template-columns:minmax(420px,20vw) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"tadv tall tdet tgear"}#p-tqall .pb{max-height:none}}
 @media (min-width:901px) and (max-width:1199px){#sh-technique{grid-template-columns:300px minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));grid-template-areas:"tadv tdet" "tadv tgear" "tall tall"}}
 @media (max-width:900px){#p-tqadv .pb,#p-tqdet .pb,#p-tqgear .pb{height:auto;max-height:none;overflow:visible}#p-tqall .pb{height:auto;max-height:460px;overflow:auto}}
 </style>`);
 defSheet('technique', 'Technique', () =>
-  PNL('tqadv', 'tadv', '<span id="tqadvt">Advice · biggest loss first</span>', {cls: 'side', body: '<div id="tqadvb"></div>'}) +
+  PNL('tqadv', 'tadv', '<span id="tqadvt">Advice · start here, then biggest loss</span>', {cls: 'side', body: '<div id="tqadvb"></div>'}) +
   PNL('tqdet', 'tdet', '<span id="tqdett">Corner</span>', {pl: '<span><i style="background:var(--you)"></i>You</span><span><i style="background:var(--ref)"></i>Ref</span>', body: '<div id="tqdetb" style="padding:0 14px 8px"></div>'}) +
   PNL('tqgear', 'tgear', 'Gear choice and upshifts', {body: '<div id="tqgearb" style="padding:0 14px 10px"></div>'}) +
   PNL('tqall', 'tall', '<span id="tqallt">All corners · <span class="cy">you</span> / <span class="cr">ref</span> · click a row</span>', {body: '<div id="tqallb" style="padding:0 10px 8px"></div>'}),
@@ -229,7 +235,7 @@ defSheet('technique', 'Technique', () =>
       $('tqdetb').innerHTML = tqDetHTML();
       $('tqgearb').innerHTML = tqGearHTML();
       $('tqallb').innerHTML = tqAllHTML();
-      $('tqadvt').textContent = NOREF ? 'Fastest vs typical' : 'Advice · biggest loss first';
+      $('tqadvt').textContent = NOREF ? 'Fastest vs typical' : 'Advice · start here, then biggest loss';
       $('tqallt').innerHTML = NOREF ? 'All corners · <span style="color:var(--best)">fastest</span> / <span class="mut">typical</span> · click a row' : 'All corners · <span class="cy">you</span> / <span class="cr">ref</span> · click a row';
       $('tqdett').textContent = `${C[selC].label}${C[selC].name ? ' ' + C[selC].name : ''} · ${NOREF ? 'every lap' : 'how it was driven'}`;
     }

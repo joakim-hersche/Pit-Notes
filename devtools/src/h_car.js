@@ -58,7 +58,7 @@ function selectMoment(i, k) {
 }
 function momentsHTML(i) {
   const ms = momentsOf(i);
-  if (!ms.length) return '<div class="mut" style="font-size:12px">No spins, slides, off-tracks or incidents on this lap.</div>';
+  if (!ms.length) return '<div class="mut" style="font-size:14px">No spins, slides, off-tracks or incidents on this lap.</div>';
   return ms.map((q, k) => { const ci = cornerAt(q.m), on = MOM && MOM.i === i && MOM.k === k;
     return `<div class="mom ${on ? 'on' : ''}" data-mi="${i}" data-mk="${k}" title="Click: zoom to the 3 s before this moment and mark it"><span class="sev" style="background:${SEVC[q.severity || 1]}">${q.severity || 1}</span><span><b>${esc(MOMN[q.type] || q.type)}</b><em>${ci >= 0 ? esc(C[ci].label) + ' · ' : ''}${Math.round(q.m)} m · ${q.t != null ? q.t.toFixed(1) + ' s' : ''}</em></span><span class="mut">${q.max_beta_deg ? 'slip ' + q.max_beta_deg.toFixed(0) + '°' : ''}</span></div>`; }).join('');
 }
@@ -80,7 +80,7 @@ SH.driver.summary = function () {
     const wet = arr.map((r, i) => { const w = r.wetness != null ? clamp((r.wetness - 1) / 6, 0, 1) : 0, p = r.precip_pct != null ? r.precip_pct : 0; return `<rect x="${(i / arr.length * W).toFixed(1)}" y="${H + 4}" width="${Math.max(2, W / arr.length - 1).toFixed(1)}" height="6" fill="rgba(77,184,255,${(0.12 + Math.max(w, p / 100) * .8).toFixed(2)})"><title>lap ${r.lap != null ? r.lap : i + 1}: track ${WETN[r.wetness] || '–'}${p ? ', precipitation ' + p + ' %' : ''}</title></rect>`; }).join('');
     const rg = key => { const v = arr.map(r => r[key]).filter(x => x != null); return v.length ? [Math.min(...v), Math.max(...v)] : null; };
     const wn = rg('wind_ms'), hu = rg('humidity_pct'), wd = arr.find(r => r.wind_dir_deg != null), sk = arr.find(r => r.skies != null), tr = rg('track_c'), ar = rg('air_c');
-    h += `<h3 class="sm" style="margin-top:16px">Conditions per lap</h3><svg width="${W}" height="${H + 14}" style="display:block"><path d="${line('track_c')}" stroke="#ff8a3d" fill="none" stroke-width="1.5"/><path d="${line('air_c')}" stroke="#8cc4ff" fill="none" stroke-width="1.5"/>${wet}</svg><div class="mut" style="font-size:11px">track <span style="color:#ff8a3d">━</span> ${tr ? tr[0].toFixed(0) + '–' + tr[1].toFixed(0) + '°' : ''} · air <span style="color:#8cc4ff">━</span> ${ar ? ar[0].toFixed(0) + '–' + ar[1].toFixed(0) + '°' : ''} · wetness strip</div>`
+    h += `<h3 class="sm" style="margin-top:16px">Conditions per lap</h3><svg width="${W}" height="${H + 14}" style="display:block"><path d="${line('track_c')}" stroke="#ff8a3d" fill="none" stroke-width="1.5"/><path d="${line('air_c')}" stroke="#8cc4ff" fill="none" stroke-width="1.5"/>${wet}</svg><div class="mut" style="font-size:14px">track <span style="color:#ff8a3d">━</span> ${tr ? tr[0].toFixed(0) + '–' + tr[1].toFixed(0) + '°' : ''} · air <span style="color:#8cc4ff">━</span> ${ar ? ar[0].toFixed(0) + '–' + ar[1].toFixed(0) + '°' : ''} · wetness strip</div>`
       + `<div class="cond" style="margin-top:6px"><span>Wind</span><b>${wn ? wn[0].toFixed(1) + '–' + wn[1].toFixed(1) + ' m/s' : '–'}${wd ? ' from ' + compass(wd.wind_dir_deg) : ''}</b><span>Humidity</span><b>${hu ? hu[0].toFixed(0) + (hu[1] !== hu[0] ? '–' + hu[1].toFixed(0) : '') + ' %' : '–'}</b><span>Skies</span><b>${sk && SKY[sk.skies] ? SKY[sk.skies] : '–'}</b></div>`;
   }
   el.innerHTML = h;
@@ -130,7 +130,7 @@ function stintRows() {   // meta.tyre_stints = [{lap_from, lap_to, LF:{tL,tM,tR,
 }
 defSheet('car', 'Car & tyres', () =>
   PNL('cside', 'cside', 'This lap pair', {cls: 'side', body: '<div id="cideb"></div>'}) +
-  PNL('tyres', 'tyres', 'Tyres', {pl: '<span id="tyn"></span><label class="mut" style="font-size:11.5px"><input type="checkbox" id="tyband" checked> typical GT window 80–100 °C (other cars differ)</label>', pb: 'nopad', body: '<div id="tybody" style="height:100%"></div>'}) +
+  PNL('tyres', 'tyres', 'Tyres', {pl: '<span id="tyn"></span><label class="mut" style="font-size:14px"><input type="checkbox" id="tyband" checked> typical GT window 80–100 °C (other cars differ)</label>', pb: 'nopad', body: '<div id="tybody" style="height:100%"></div>'}) +
   PNL('chas', 'chas', '<span id="chast">Ride height &amp; shocks</span>', {body: CHW('chasg', true)}) +
   PNL('shf', 'shf', 'Upshift RPM · early and late', {pl: '<span><i style="background:var(--you)"></i>You</span><span><i style="background:var(--ref)"></i>Ref</span><span style="color:var(--warn)">amber band = shift light (guide only)</span>', body: CHW('shfg')}) +
   PNL('eng', 'eng', 'Engine &amp; fluids · fuel · driver aids', {body: '<div id="engb" style="padding:0 14px 8px;display:flex;flex-direction:column;min-height:100%"></div>'}),
@@ -158,7 +158,7 @@ defSheet('car', 'Car & tyres', () =>
           const av = (o, k) => o ? mean([].concat(o[k])) : null, band = TYSHOW ? `<s style="position:absolute;top:0;bottom:0;left:${tfrac(TYBAND[0]) * 100}%;width:${(tfrac(TYBAND[1]) - tfrac(TYBAND[0])) * 100}%;background:rgba(76,217,160,.16);border:0"></s>` : '';
           const bar = k => { const v = av(x, k), r = av(y, k); return `<div class="tbar"><span style="color:${TC[k]}">${k === 'I' ? 'In' : k === 'M' ? 'Mid' : 'Out'}</span><div style="background:#171b23;border-radius:2px;position:relative;height:9px">${band}<i style="width:${tfrac(v) * 100}%;background:${TYBAR};position:relative"></i>${r != null ? `<u style="position:absolute;top:-2px;bottom:-2px;left:${tfrac(r) * 100}%;border-left:2px solid #fff"></u>` : ''}</div><b style="color:var(--fg);font-weight:600">${v.toFixed(1)}°</b></div>`; };
           const hx = tyreHintX(av(x, 'I'), av(x, 'M'), av(x, 'O'), w), cam = camberOf(w), ctxt = cam != null ? `<span class="mut">static camber ${cam.toFixed(2)}° · </span>` : '';
-          el.innerHTML = bar('I') + bar('M') + bar('O') + `<div class="mut">bars start at ${TYLO} °C · lap average · white tick = ref · pressure ${pTxt(x.p)} · wear ${wearTxt(x.wear)}</div><div style="font-size:11px;color:${hx.bad ? 'var(--warn)' : 'var(--mut)'}">${ctxt}${esc(hx.t)}</div>`;
+          el.innerHTML = bar('I') + bar('M') + bar('O') + `<div class="mut">bars start at ${TYLO} °C · lap average · white tick = ref · pressure ${pTxt(x.p)} · wear ${wearTxt(x.wear)}</div><div style="font-size:14px;color:${hx.bad ? 'var(--warn)' : 'var(--mut)'}">${ctxt}${esc(hx.t)}</div>`;
         }
       } else if (mode === 'pit') {
         const rows = stintRows();
@@ -170,9 +170,9 @@ defSheet('car', 'Car & tyres', () =>
       // side summary + engine/extras
       let h = `<div class="cond"><span>Tyre data</span><b>${tyreMode() === 'live' ? 'live' : tyreMode() === 'pit' ? 'pit readings' : 'none'}</b><span>Chassis data</span><b>${a.chassis ? 'yes' : 'no'}</b><span title="Lock-ups and wheelspin on this lap. One event can involve two wheels; lock-like slips while the ABS is working are not counted.">Lock-ups / wheelspin (events)</span><b>${eventsOf(A).length}</b>${a.events_abs ? `<span title="Wheel slip while the ABS was active: normal ABS cycling, not lock-ups">ABS active (not counted)</span><b class="mut">${a.events_abs}</b>` : ''}</div>`;
       const sc = INFO[A].settings_changes || [];
-      h += `<h3 class="sm" style="margin-top:16px">Driver-aid / setting changes</h3>` + (sc.length ? sc.map(s => /brakebias/i.test(s.ch) ? `<div class="cond" style="margin-bottom:3px"><span>${Math.round(s.m)} m</span><b>${esc(chgTxt(s))}</b></div>` : `<div class="cond" style="margin-bottom:3px"><span>${Math.round(s.m)} m · ${esc(s.ch)}</span><b>${esc(s.from)} → ${esc(s.to)}</b></div>`).join('') : '<div class="mut" style="font-size:12px">None recorded on this lap (brake bias, TC, ABS, ARB… changes appear here and as markers on the map and traces).</div>');
+      h += `<h3 class="sm" style="margin-top:16px">Driver-aid / setting changes</h3>` + (sc.length ? sc.map(s => /brakebias/i.test(s.ch) ? `<div class="cond" style="margin-bottom:3px"><span>${Math.round(s.m)} m</span><b>${esc(chgTxt(s))}</b></div>` : `<div class="cond" style="margin-bottom:3px"><span>${Math.round(s.m)} m · ${esc(s.ch)}</span><b>${esc(s.from)} → ${esc(s.to)}</b></div>`).join('') : '<div class="mut" style="font-size:14px">None recorded on this lap (brake bias, TC, ABS, ARB… changes appear here and as markers on the map and traces).</div>');
       h += `<h3 class="sm" style="margin-top:16px">Moments · You lap</h3>` + momentsHTML(A);
-      h += '<h3 class="sm" style="margin-top:16px">Marker legend</h3>' + Object.keys(XK).map(k => `<div class="mut" style="font-size:12px"><span class="tickc" style="background:${XK[k][1]}"></span>${XK[k][0]}</div>`).join('');
+      h += '<h3 class="sm" style="margin-top:16px">Marker legend</h3>' + Object.keys(XK).map(k => `<div class="mut" style="font-size:14px"><span class="tickc" style="background:${XK[k][1]}"></span>${XK[k][0]}</div>`).join('');
       $('cideb').innerHTML = h;
       // engine table
       const f = (v, d) => v == null || (v === 0 && d === 2) ? '–' : (+v).toFixed(d), km = L / 1000;
@@ -298,7 +298,7 @@ function setupTableHTML(sa, sb, na, nb, emptyB) {
     + (rk.length ? `<tr class="setsec"><td colspan="4" title="Readings left over from the previous run (last tyre temperatures and pressures, tread left). They are not settings and are not counted as differences.">Last run readings · not setup, not counted</td></tr>` + rk.map(b => row(b, true)).join('') : '') + '</tbody></table>';
   return {h, nd};
 }
-defSheet('setup', 'Setup', () => PNL('setup', 'setup', '<span id="setT">Setup</span>', {pl: '<label class="mut" style="font-size:11.5px">Compare with session <select class="inp" id="setcmp" style="width:300px;padding:2px 6px;margin-left:4px"></select></label><button class="pill" id="setdiff">Only differences</button>', body: '<div id="setb" style="padding:0 14px 12px"></div>'}) +
+defSheet('setup', 'Setup', () => PNL('setup', 'setup', '<span id="setT">Setup</span>', {pl: '<label class="mut" style="font-size:14px">Compare with session <select class="inp" id="setcmp" style="width:300px;padding:2px 6px;margin-left:4px"></select></label><button class="pill" id="setdiff">Only differences</button>', body: '<div id="setb" style="padding:0 14px 12px"></div>'}) +
   PNL('setab', 'setab', '<span id="setabT">Corner times · setup A/B</span>', {pl: '<span class="dim">+ = this session slower</span>', body: '<div style="display:flex;flex-direction:column;height:100%"><div id="setabs" style="padding:4px 14px 0"></div><div class="cw" id="setabw" style="flex:1;min-height:260px;height:auto"><div class="gd" id="setabg"></div></div><div id="setabl" style="padding:0 14px 10px"></div></div>'}),
   {
     init() {
@@ -348,9 +348,9 @@ defSheet('setup', 'Setup', () => PNL('setup', 'setup', '<span id="setT">Setup</s
       const lapD = M.best != null && os.best != null ? M.best - os.best : null;
       const tone = v => Math.abs(v) < 0.0005 ? '' : v < 0 ? 'cg' : 'cl';
       const sd = $('setT').textContent.match(/(\d+) difference/), same = sd && +sd[1] === 0;
-      s.innerHTML = (same ? '<div style="padding:2px 0 6px;color:var(--fg);font-size:12.5px">Same setup: the differences below come from driving, fuel or conditions.</div>' : '') + `<div class="cond" style="grid-template-columns:auto 1fr auto 1fr"><span>Best lap</span><b class="${lapD != null ? tone(lapD) : ''}">${lapD == null ? '–' : sgn(lapD) + ' s'}</b><span>Σ best segments</span><b class="${tone(sum(db))}">${sgn(sum(db))} s</b><span>Setup differences</span><b>${$('setT').textContent.match(/(\d+) difference/) ? $('setT').textContent.match(/(\d+) difference/)[1] : '–'}</b><span>Σ median segments</span><b class="${dm ? tone(sum(dm)) : ''}">${dm ? sgn(sum(dm)) + ' s' : '–'}</b></div>` + this.ctx(os);
+      s.innerHTML = (same ? '<div style="padding:2px 0 6px;color:var(--fg);font-size:14px">Same setup: the differences below come from driving, fuel or conditions.</div>' : '') + `<div class="cond" style="grid-template-columns:auto 1fr auto 1fr"><span>Best lap</span><b class="${lapD != null ? tone(lapD) : ''}">${lapD == null ? '–' : sgn(lapD) + ' s'}</b><span>Σ best segments</span><b class="${tone(sum(db))}">${sgn(sum(db))} s</b><span>Setup differences</span><b>${$('setT').textContent.match(/(\d+) difference/) ? $('setT').textContent.match(/(\d+) difference/)[1] : '–'}</b><span>Σ median segments</span><b class="${dm ? tone(sum(dm)) : ''}">${dm ? sgn(sum(dm)) + ' s' : '–'}</b></div>` + this.ctx(os);
       const idx = C.map((_, i) => i), imp = idx.filter(i => db[i] < -0.01).sort((p, q) => db[p] - db[q]), wor = idx.filter(i => db[i] > 0.01).sort((p, q) => db[q] - db[p]);
-      l.innerHTML = `<div style="font-size:12px;line-height:1.7"><span class="cg">Improved</span> ${imp.length ? imp.map(i => `<b>${esc(C[i].label)}</b> ${sgn(db[i])}`).join(' · ') : '<span class="dim">none</span>'}<br><span class="cl">Slower</span> ${wor.length ? wor.map(i => `<b>${esc(C[i].label)}</b> ${sgn(db[i])}`).join(' · ') : '<span class="dim">none</span>'}<br><span class="dim">Best segment = fastest lap through the corner segment; median = typical lap. Compared with ${esc(sessLabel(os))}.</span></div>`;
+      l.innerHTML = `<div style="font-size:14px;line-height:1.7"><span class="cg">Improved</span> ${imp.length ? imp.map(i => `<b>${esc(C[i].label)}</b> ${sgn(db[i])}`).join(' · ') : '<span class="dim">none</span>'}<br><span class="cl">Slower</span> ${wor.length ? wor.map(i => `<b>${esc(C[i].label)}</b> ${sgn(db[i])}`).join(' · ') : '<span class="dim">none</span>'}<br><span class="dim">Best segment = fastest lap through the corner segment; median = typical lap. Compared with ${esc(sessLabel(os))}.</span></div>`;
       $('setabT').textContent = `Corner times · vs ${dShort(os.date)} ${os.session_type}`;
       this._d = {db, dm};
     }

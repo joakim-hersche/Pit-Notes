@@ -25,12 +25,12 @@ if (NAMES_ON && M.track_name) fetch('/api/names?track_name=' + encodeURIComponen
 function renameEditor(ci) {
   const el = $('cren'), c = C[ci], fld = 'background:#0a0c10;color:#e8eaef;border:1px solid #2a303b;padding:3px 6px;font:inherit';
   el.hidden = false; el.dataset.n = c.n;
-  if (!NAMES_ON || !COACH || !M.track_name) { el.innerHTML = `<div class="hint" style="padding:0">${M.track_name ? 'Corner names are saved by the coach script: run <code>python ibt_coach.py</code>, open <code>http://localhost:8765</code>, then use <b>Rename</b>.' : 'This session has no iRacing track name, so its corners cannot be renamed.'}</div>`; return; }
+  if (!NAMES_ON || !COACH || !M.track_name) { el.innerHTML = M.track_name ? `<div class="hint" style="padding:0 0 4px">Corner names are saved by Pit Notes.</div>${statusHTML()}` : '<div class="hint" style="padding:0">This session has no iRacing track name, so its corners cannot be renamed.</div>'; return; }
   const auto = c.auto_label || 'T' + c.n;
   el.innerHTML = `<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:8px 16px 4px">
     <label for="rnL">Turn number</label><span><input id="rnL" maxlength="12" value="${esc(c.label)}" placeholder="${esc(auto)}" style="width:70px;${fld}"> <span class="dim">automatic: ${esc(auto)} (counts flat-out bends too)</span></span>
     <label for="rnN">Name</label><input id="rnN" maxlength="40" value="${esc(c.name || '')}" placeholder="e.g. Hairpin" style="${fld}">
-    <span></span><span class="dim" style="font-size:11.5px">For this track in every session and car. Saved in tracks_names/${esc(M.track_name)}.json; goals at this corner take the new label.</span>
+    <span></span><span class="dim" style="font-size:14px">For this track in every session and car. Saved in tracks_names/${esc(M.track_name)}.json; goals at this corner take the new label.</span>
     <span></span><span style="display:flex;gap:8px;align-items:center"><button class="btn" type="button" id="rnSave">Save</button><button class="btn" type="button" id="rnAuto" title="Remove the label and name for this corner">Use automatic</button><button class="btn" type="button" id="rnX">Cancel</button><span class="dim" id="rnMsg"></span></span></div>`;
   const send = (label, name) => api('POST', '/api/names', {track_name: M.track_name, track_id: M.track_id, corner_n: c.n, label, name})
     .then(j => { if (!j.ok) { $('rnMsg').textContent = 'Not saved: ' + (j.error || 'unknown error'); return; } el.hidden = true; applyNames(j.names || {}); })
@@ -48,8 +48,8 @@ const IQ_DEF = [
   {k: 'steer_smooth', short: 'Steer', lbl: 'Steering smoothness', unit: '', dp: 2, dir: -1, tip: 'RMS of the 2nd derivative of the steering angle over the corner segment (deg per m²). Lower is smoother.'},
   {k: 'corrections', short: 'Corr.', lbl: 'Steering corrections', unit: '', dp: 0, dir: -1, tip: 'Extra steering reversals between turn-in and the throttle point (beyond the one natural peak). Lower is better.'},
   {k: 'brake_release_s', short: 'Release', lbl: 'Brake release', unit: ' s', dp: 2, dir: 0, tip: 'Time from peak brake pressure to below 10 %. Informational: shorter = sharper release, longer = more progressive trail-off.'},
-  {k: 'trail_depth', short: 'Trail brake %', lbl: 'Trail braking (avg brake turn-in to apex)', unit: ' %', dp: 0, dir: 0, tip: 'Mean brake pressure from turn-in to the apex. Higher = more trail braking. Not better by itself: too much makes the front push; compare with the apex speed.'},
-  {k: 'thr_ramp_s', short: 'Ramp', lbl: 'Throttle ramp', unit: ' s', dp: 2, dir: 0, tip: 'Time from first throttle (>5 %) after the apex to full throttle (98 %). Shorter is only faster without wheelspin or traction-control cuts.'},
+  {k: 'trail_depth', short: 'Trail brake %', lbl: 'Brake kept from turn-in to apex', unit: ' %', dp: 0, dir: 0, tip: 'Mean brake pressure from turn-in to the apex. Higher = more trail braking. Not better by itself: too much makes the front push; compare with the apex speed.'},
+  {k: 'thr_ramp_s', short: 'Pick-up', lbl: 'Throttle pick-up', unit: ' s', dp: 2, dir: 0, tip: 'How long it takes from the first throttle after the apex (over 5 %) to full throttle (98 %). Quicker only helps without wheelspin or traction-control cuts.'},
   {k: 'coast_s', short: 'Coast', lbl: 'Coasting', unit: ' s', dp: 2, dir: -1, tip: 'Time on neither pedal inside the corner segment. Lower is better.'}];
 const iqOf = (i, ci) => { if (INFO[i].virtual && !(S[i].iq && S[i].iq.length)) { const j = stitchSrc(i, C[ci].n); return j >= 0 ? iqOf(j, ci) : null; } const a = S[i] && S[i].iq; return a ? (a.find(q => q.n === C[ci].n) || null) : null; };
 const HASIQ = S.slice(0, NS).some(s => s.iq && s.iq.length);
@@ -59,6 +59,7 @@ function cmpCell(x, y, dp, unit, dir) {   // [html you, html ref, cell class of 
   const d = x - y, cls = Math.abs(d) < Math.pow(10, -dp) / 2 || Math.abs(d) <= .1 * Math.max(Math.abs(x), Math.abs(y)) || !dir ? '' : ((d > 0) === (dir > 0) ? 'cg' : 'cl');
   return {cls, txt: (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(dp) + unit};
 }
+const CT_ESS = ['Brake point (m from the start line)', 'Apex (min speed)', 'Apex → full throttle', 'Exit (apex +100 m)'];   // at most 4 rows without "Show details"   // rows shown without "Show details"
 function cornerTableHTML(ci, m) {
   const c = C[ci], PA = m.PA, PB = m.PB, a = S[A], b = S[B], tg = planTarget(c.n), T = tg ? tg.targets : null;
   const mx = (arr, k0, k1) => { let r = 0; for (let k = k0; k <= Math.max(k0, k1); k++) if (arr[k] > r) r = arr[k]; return r; };
@@ -66,9 +67,10 @@ function cornerTableHTML(ci, m) {
   const kink = PA.kink && PB.kink;
   // [label, you, ref, delta, unit, higherBetter (null = neutral), decimals, target text]
   const rows = [];
-  rows.push(['Brake point', kink ? 'no braking' : Math.round(PA.kb * STEP) + ' m', kink ? 'no braking' : m.bdNone ? 'no data' : (noPedals(B) ? '≈' : '') + Math.round(PB.kb * STEP) + ' m', kink || m.bdNone ? null : (m.bd === 0 ? 0 : -m.bd), ' m', false, 0, T && T.brake_m != null ? T.brake_m.toFixed(0) + ' m' : (T ? 'kink' : '')]);
-  if (!kink) rows.push(['Speed at brake', a.v[PA.kb], b.v[PB.kb], a.v[PA.kb] - b.v[PB.kb], ' km/h', true, 1, T && T.entry_kmh != null ? T.entry_kmh.toFixed(0) + ' km/h' : '']);
-  if (!kink) rows.push(['Peak brake', mx(a.brk, PA.kb, PA.ka), noPedals(B) ? '–' : mx(b.brk, PB.kb, PB.ka), null, ' %', true, 0, '']);
+  const yb = !PA.kink && peakBrake(a, PA) >= 10, rb = !PB.kink && (noPedals(B) || peakBrake(b, PB) >= 10);   // a "brake point" under 10 % pedal is a lift: say so instead of showing a metre value
+  rows.push(['Brake point (m from the start line)', yb ? Math.round(PA.kb * STEP) + ' m' : PA.kink ? 'no braking' : 'lift only', rb ? (m.bdNone ? 'no data' : (noPedals(B) ? '≈' : '') + Math.round(PB.kb * STEP) + ' m') : PB.kink ? 'no braking' : 'lift only', !yb || !rb || m.bdNone ? null : (m.bd === 0 ? 0 : -m.bd), ' m', false, 0, T && T.brake_m != null ? T.brake_m.toFixed(0) + ' m' : (T ? 'kink' : '')]);
+  if (yb || rb) rows.push(['Speed at brake', a.v[PA.kb], b.v[PB.kb], a.v[PA.kb] - b.v[PB.kb], ' km/h', true, 1, T && T.entry_kmh != null ? T.entry_kmh.toFixed(0) + ' km/h' : '']);
+  if (yb || rb) rows.push(['Peak brake', mx(a.brk, PA.kb, PA.ka), noPedals(B) ? '–' : mx(b.brk, PB.kb, PB.ka), null, ' %', true, 0, '']);
   rows.push(['Apex (min speed)', a.v[PA.ka], b.v[PB.ka], a.v[PA.ka] - b.v[PB.ka], ' km/h', true, 1, T && T.apex_kmh != null ? T.apex_kmh.toFixed(1) + ' km/h' : '']);
   rows.push(['Gear at apex', PA.gear == null ? '–' : '' + PA.gear, PB.gear == null ? '–' : '' + PB.gear, PA.gear != null && PB.gear != null ? PA.gear - PB.gear : null, '', null, 0, T && T.gear != null ? 'gear ' + T.gear : '']);
   rows.push(['Apex position', Math.round(PA.ka * STEP) + ' m', Math.round(PB.ka * STEP) + ' m', (PA.ka - PB.ka) * STEP, ' m', null, 0, '']);
@@ -79,16 +81,17 @@ function cornerTableHTML(ci, m) {
   const line = ([nm, x, y, d, u, hb, dp, tgt]) => {
     let cls = '', txt = '';
     if (d !== null) { txt = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(dp) + u; if (hb !== null && Math.abs(d) > 1e-6) cls = ((d > 0) === hb) ? 'cg' : 'cl'; }
-    if (nm === 'Brake point' && d) { txt = Math.abs(d).toFixed(0) + ' m ' + (d < 0 ? 'earlier' : 'later'); cls = d < 0 ? 'cl' : 'cg'; }
-    return `<tr><td>${nm}</td><td class="cy">${f(x, dp, u)}</td><td class="cr">${f(y, dp, u)}</td><td class="${cls}">${txt || '<span class="dim">–</span>'}</td>${T ? `<td class="cb">${tgt || ''}</td>` : ''}</tr>`;
+    if (txt && cls) txt += cls === 'cg' ? ' better' : ' worse';   // gain / loss never by colour alone
+    if (nm.startsWith('Brake point') && d) { txt = 'you brake ' + Math.abs(d).toFixed(0) + ' m ' + (d < 0 ? 'earlier' : 'later'); cls = d < 0 ? 'cl' : 'cg'; }
+    return `<tr${CT_ESS.includes(nm) ? '' : ' class="dx"'}><td>${nm}</td><td class="cy">${f(x, dp, u)}</td><td class="cr">${f(y, dp, u)}</td><td class="${cls}">${txt || '<span class="dim">–</span>'}</td>${T ? `<td class="cb">${tgt || ''}</td>` : ''}</tr>`;
   };
   h += rows.map(line).join('');
   if (HASIQ) {
-    h += `<tr class="setsec"><td colspan="${T ? 5 : 4}" style="padding-top:6px" title="Input quality, computed per corner segment of every lap">Input quality <span class="dim" style="font-weight:400">· clues, not scores · only steering and coasting coloured (differences under 10 % uncoloured)</span></td></tr>`;
+    h += `<tr class="setsec dx"><td colspan="${T ? 5 : 4}" style="padding-top:6px" title="Input quality, computed per corner segment of every lap">Smoothness of your inputs <span class="dim" style="font-weight:400">· clues, not scores · only steering and coasting are coloured</span></td></tr>`;
     const qa = iqOf(A, ci), qb = iqOf(B, ci);
     for (const q of IQ_DEF) {
       const x = qa ? qa[q.k] : null, y = qb ? qb[q.k] : null, cc = cmpCell(x, y, q.dp, q.unit, q.dir);
-      h += `<tr title="${esc(q.tip)}"><td>${q.lbl}</td><td class="cy">${x == null ? '–' : x.toFixed(q.dp) + q.unit}</td><td class="cr">${y == null ? '–' : y.toFixed(q.dp) + q.unit}</td><td class="${cc ? cc.cls : ''}">${cc ? cc.txt : '<span class="dim">–</span>'}</td>${T ? '<td></td>' : ''}</tr>`;
+      h += `<tr class="dx" title="${esc(q.tip)}"><td>${q.lbl}</td><td class="cy">${x == null ? '–' : x.toFixed(q.dp) + q.unit}</td><td class="cr">${y == null ? '–' : y.toFixed(q.dp) + q.unit}</td><td class="${cc ? cc.cls : ''}">${cc ? cc.txt : '<span class="dim">–</span>'}</td>${T ? '<td></td>' : ''}</tr>`;
     }
   }
   return h + '</table>' + (noPedals(B) ? '<div class="hint" style="padding:8px 0 0">Opponent lap: iRacing only shares speed, gear, rpm and steering of other cars, so their brake point is estimated from where they slow down (≈) and pedal values are empty (no data / –).</div>' : '');
@@ -96,7 +99,7 @@ function cornerTableHTML(ci, m) {
 function focusHTML() {
   if (!PLAN) return '<div class="hint" style="padding:0">No focus corners yet. A corner is flagged when your typical clean lap is clearly slower than your own best piece of it (by more than 0.1 s and more than your normal lap-to-lap spread).</div>';
   const fc = PLAN.corners || [], ns = PLAN.sessions_considered || 1, hint = !!PLAN.is_hint, word = hint ? 'hint' : 'focus corner';
-  let h = `<div class="mut" style="font-size:11.5px;margin-bottom:6px">${fc.length ? `${fc.length} ${word}${fc.length > 1 ? 's' : ''}` : `No ${word}s`}${hint ? ` (only ${ns} session${ns > 1 ? 's' : ''} of data, not yet a pattern)` : ` from your last ${ns} sessions`}${PLAN.clean_laps != null ? ` · based on ${PLAN.clean_laps} clean laps${PLAN.excluded_laps ? `, ${PLAN.excluded_laps} slow/invalid left out` : ''}` : ''}. Loss = your typical clean lap vs your best piece of the corner.</div>`;
+  let h = `<div class="mut" style="font-size:14px;margin-bottom:6px">${fc.length ? `${fc.length} ${word}${fc.length > 1 ? 's' : ''}` : `No ${word}s`}${hint ? ` (only ${ns} session${ns > 1 ? 's' : ''} of data, not yet a pattern)` : ` from your last ${ns} sessions`}${PLAN.clean_laps != null ? ` · based on ${PLAN.clean_laps} clean laps${PLAN.excluded_laps ? `, ${PLAN.excluded_laps} slow/invalid left out` : ''}` : ''}. Loss = how much slower your typical clean lap is than your best piece of the corner.</div>`;
   h += fc.map(f => { const ci = C.findIndex(c => c.n === f.n), t = f.targets || {}, on = ci === selC, loss = f.loss != null ? f.loss : f.mean_loss;
     const how = f.kink ? `<div class="mut">flat-out kink: the time comes from the exit of ${esc(f.from_prev || 'the corner before')}</div>`
       : `<div class="mut">${t.brake_m != null ? 'brake ' + t.brake_m.toFixed(0) + ' m · ' : 'no braking · '}apex ${t.apex_kmh != null ? (Math.round(t.apex_kmh / 5) * 5) : '–'} km/h · gear ${t.gear != null ? t.gear : '–'} · full throttle ${t.thr_after_apex_s != null ? t.thr_after_apex_s.toFixed(1) : '–'} s after apex</div>`;
@@ -107,7 +110,7 @@ function focusHTML() {
 }
 
 defSheet('corners', 'Corners', () =>
-  PNL('clist', 'clist', 'Corner ranking', {cls: 'side', body: '<div id="clistb"></div><h3 class="sm" style="margin-top:16px">Goal</h3><div id="cgoal"></div><h3 class="sm" style="margin-top:16px">Focus corners</h3><div id="cfocus"></div><h3 class="sm" style="margin-top:16px">Corner total</h3><div class="cond" id="ctot"></div>'}) +
+  PNL('clist', 'clist', 'Corner ranking', {cls: 'side', body: '<div id="clistb"></div><h3 class="sm dx" style="margin-top:16px">Goal</h3><div id="cgoal" class="dx"></div><h3 class="sm dx" style="margin-top:16px">Focus corners</h3><div id="cfocus" class="dx"></div><h3 class="sm dx" style="margin-top:16px">Corner total</h3><div class="cond dx" id="ctot"></div>'}) +
   PNL('cmap', 'cmap', 'Corner map', {pb: 'nopad', body: CHW('cmapg') + `<div class="mapbar"><button class="pill" id="cprev"></button><span class="pill on" id="ctitle"></span><button class="pill" id="cnext"></button>${HAS_IDEAL ? '<button class="pill" id="cgeo">Geometric line</button>' : ''}<button class="pill on" id="cmark">Markers</button></div>
     <div class="ov"><div class="cw" style="position:absolute;inset:0"><div class="gd" id="cov"></div></div></div>
     <div class="mleg"><span><i style="width:18px;height:3px;background:var(--you)"></i>You</span><span><i style="width:18px;height:3px;background:var(--ref)"></i>Reference</span><span><i style="width:10px;height:10px;border-radius:50%;border:2px solid #fff;background:#ff4d5e"></i>Brake point</span><span><i style="width:10px;height:10px;transform:rotate(45deg);background:#e8eaef"></i>Apex · min speed</span><span><i style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid #2fd27c"></i>Full throttle</span><span><i style="width:18px;height:1px;background:#3a414d"></i>rest of the lap</span><span class="dim">grey numbers = metres from start/finish · grid 25 m</span><span id="cmEvLeg" class="dim" hidden>✕ lock-up / wheelspin (Events on)</span></div>`}) +
@@ -118,6 +121,7 @@ defSheet('corners', 'Corners', () =>
       $('pb-clist').addEventListener('click', e => { const r = e.target.closest('.ci,.fcz'); if (r && +r.dataset.c >= 0) selectCorner(+r.dataset.c); });
       $('cprev').onclick = () => selectCorner(selC - 1); $('cnext').onclick = () => selectCorner(selC + 1);
       $('renameBtn').onclick = () => renameEditor(selC);
+      $('cmetb').addEventListener('click', e => { const b = e.target.closest('[data-goc]'); if (b) selectCorner(+b.dataset.goc); });
       $('cmark').onclick = e => { SHOWMARK = !SHOWMARK; e.target.classList.toggle('on', SHOWMARK); CH.cmapg.dirty = true; flush(); };
       if ($('cgeo')) $('cgeo').onclick = e => { SHOWGEO = !SHOWGEO; e.target.classList.toggle('on', SHOWGEO); dirty(c => c.geo); flush(); };
       this.draw();
@@ -135,11 +139,13 @@ defSheet('corners', 'Corners', () =>
       if ($('cren').dataset.n !== String(c.n)) $('cren').hidden = true;   // the editor belongs to one corner
       $('cprev').textContent = `◀ ${C[(selC + NC - 1) % NC].label}`; $('cnext').textContent = `${C[(selC + 1) % NC].label} ▶`;
       $('csub').textContent = `${cTitle(c)} · ${Math.round(m.k0 * STEP)}–${Math.round(m.k1 * STEP)} m · brake point to next`;
-      let h = `<div style="display:flex;align-items:baseline;justify-content:space-between"><span class="mut" style="font-size:11.5px">Time in this segment vs ref</span><span class="big ${m.sloss > 0 ? 'cl' : 'cg'}">${vsRef(m.sloss)}</span></div>`;
+      const ad = SAMEPAIR() ? null : adviceFor(selC), wk = workOn().ci === selC;
+      let h = ad ? `<div class="cadv"><small>${wk ? 'What to change · the corner to work on now' : 'What to change'}</small><div class="tqd">${ad.instr}</div>${ad.evBlock}${ad.cause.prev != null && ad.cause.prev !== selC ? `<div class="sgos"><button class="btn" type="button" data-goc="${ad.cause.prev}">Open ${esc(cLab(ad.cause.prev))}</button></div>` : ''}</div>` : '';
+      h += `<div style="display:flex;align-items:baseline;justify-content:space-between"><span class="mut" style="font-size:14px">Time in this segment vs ref</span><span class="big ${m.sloss > 0 ? 'cl' : 'cg'}">${vsRef(m.sloss)}</span></div>`;
       const pm = Math.max(...[m.entry, m.exit, m.straight].map(Math.abs), 0.001);
-      if (!SAMEPAIR()) h += mkSplit('Entry', 'brake → apex', m.entry, pm) + mkSplit('Exit', 'apex → full throttle', m.exit, pm) + mkSplit('Straight after', 'carried exit speed', m.straight, pm);
+      if (!SAMEPAIR()) h += '<div class="dx">' + mkSplit('Entry', 'brake → apex', m.entry, pm) + mkSplit('Exit', 'apex → full throttle', m.exit, pm) + mkSplit('Straight after', 'carried exit speed', m.straight, pm) + '</div>';
       if (NOREF) h += `<h3 class="sm" style="margin:12px 0 4px">Every lap · <span style="color:var(--best)">fastest</span> highlighted · click a lap to show it</h3>` + lapsTableHTML(selC, [
-        {h: 'Segment s', f: i => segTime(i, selC), dp: 2}, {h: 'Brake point m', f: i => { const q = tqOf(i, selC); return q ? q.brake_m : null; }, dp: 0},
+        {h: 'Corner time s', f: i => segTime(i, selC), dp: 2}, {h: 'Brake point m', f: i => { const q = tqOf(i, selC); return q ? q.brake_m : null; }, dp: 0},
         {h: 'Brake at turn-in %', f: i => { const q = tqOf(i, selC); return q ? q.brk_turnin : null; }, dp: 0}, {h: 'Min speed km/h', f: i => { const q = tqOf(i, selC); return q ? q.min_kmh : null; }, dp: 1},
         {h: 'Apex to full throttle m', f: i => { const q = tqOf(i, selC); return q ? q.full_m : null; }, dp: 0}]);
       if (!SAMEPAIR()) h += cornerTableHTML(selC, m);
@@ -165,6 +171,7 @@ reg('cmapg', 'corners', gd => {
   if (SHOWMARK) {
     const mark = (P, s, col, who, side) => [[P.kb, 'circle', '#ff4d5e', `${who} brake · ${Math.round(P.kb * STEP)} m · ${s.v[P.kb].toFixed(0)} km/h`], [P.ka, 'diamond', '#e8eaef', `${who} apex · ${s.v[P.ka].toFixed(1)} km/h`], [P.kt, 'triangle-up', '#2fd27c', `${who} full throttle · ${s.v[P.kt].toFixed(0)} km/h`]].forEach(([k, sym, fill, label], i) => {
       if (s.x[k] == null) return;
+      if (i === 0 && (P.kink || (!(s === S[B] && noPedals(B)) && peakBrake(s, P) < 10))) return;   // no brake marker for a lap that only lifted or did not slow down
       if (s === S[B] && noPedals(B) && i !== 1) return;   // opponent lap: speed only, so no brake / throttle markers
       mt.push({x: [s.x[k]], y: [s.y[k]], mode: 'markers', marker: {symbol: sym, size: 15, color: fill, line: {color: col, width: 3}}, hoverinfo: 'skip'});
       // keep the label inside the panel: shorten the arrow when the text would run past the edge, flip sides when there is no room at all

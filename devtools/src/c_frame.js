@@ -56,7 +56,7 @@ const HELP = {
     'Bottom: Δ to the fastest selected lap. This builds up along the lap, so the spread always grows towards the finish; look at <b>where it widens</b>, not how wide it is at the end.'],
   kscat: ['One dot per selected lap for the selected corner, for example brake point vs apex speed. A tight cluster = you repeat yourself. Dot colour = corner time (darker = faster).',
     'With only a handful of laps, don\'t read a trend into it; use it to spot the odd lap out.'],
-  kstd: ['How much each sector or corner changes from lap to lap over the selected laps (<b>σ</b> = typical lap-to-lap scatter, the standard deviation). <b>n</b> is the number of laps; with fewer than about 6 laps, differences under 0.1 s are noise.',
+  kstd: ['How much each sector or corner changes from lap to lap over the selected laps (<b>spread</b> = how much the time changes from lap to lap). <b>n</b> is the number of laps; with fewer than about 6 laps, differences under 0.1 s are noise.',
     '<b>%</b> is the scatter relative to the corner time, so long and short corners can be compared; the colour uses it with fixed bands (under 1 % = no colour, 1–2 % light, over 3 % strong). Brake-point scatter only counts laps where you actually braked.',
     '<b>What to do:</b> start with the corner with the biggest % scatter; make your brake point and apex speed repeatable there before chasing pace.'],
   kph: ['Share of time spent at full throttle (≥ 98 %), part throttle, coasting (neither pedal, under 5 %), braking (≥ 2 %) and on both pedals at once. Follows the selected range (S1, a corner, a zoom).',
@@ -281,6 +281,7 @@ function syncChips() {
     if (v === 'lap') on = !xRange; else if (v[0] === 's') on = view.t === 'sec' && view.i === +v.slice(1) && !!xRange; else on = selC === +v.slice(1) && (SHEET !== 'driver' ? true : view.t === 'corner' && !!xRange);
     b.classList.toggle('on', on);
     if (v[0] === 'c' && DV) { const l = SAMEPAIR() ? 0 : DV.cm[+v.slice(1)].sloss; b.classList.toggle('cl', l > 0.05 && !on); b.classList.toggle('cg', l < -0.05 && !on);
+      if (l > 0.05 && !on) b.dataset.m = '▲'; else if (l < -0.05 && !on) b.dataset.m = '▼'; else delete b.dataset.m;   // slower / faster by shape as well as colour
       const c = C[+v.slice(1)]; b.dataset.name = c.name || ''; b.title = `${cTitle(c)} · apex ${Math.round(c.apex_m)} m${FOC.has(c.n) ? ' · ' + (PLAN.is_hint ? 'hint' : 'focus') + ' corner' : ''}`; }   // the name shows beside the selected chip at wide widths (CSS)
   });
 }
@@ -331,15 +332,15 @@ function openSessHTML() {   // "Open <driver>'s sessions on this track"
   if (!DRV) return '';
   const ss = sessionsOf(DRV); if (!ss.length) return '';
   return `<h4>Open ${esc(DRV)}'s sessions on this track</h4><div class="sessl">` + ss.map(s => s.slug === D.slug
-    ? `<span style="padding:3px 8px;color:var(--dim);font-size:12px">${esc(dShort(s.date))} · ${esc(s.session_type)} · ${esc(shortCar(s.car))} · this page</span>`
+    ? `<span style="padding:3px 8px;color:var(--dim);font-size:14px">${esc(dShort(s.date))} · ${esc(s.session_type)} · ${esc(shortCar(s.car))} · this page</span>`
     : `<a href="../sessions/${esc(s.slug)}.html">${esc(dShort(s.date))} · ${esc(s.session_type)} · ${esc(shortCar(s.car))}${s.best != null ? ' <span>best ' + fmt(s.best) + '</span>' : ''}</a>`).join('') + '</div>';
 }
 const segSources = i => ((INFO[i].stitched || {}).segments || []).map(sg => { const c = C.find(q => q.n === sg.n); return `${c ? c.label : 'T' + sg.n} ${sg.driver || INFO[i].driver} · lap ${sg.lap} · ${sg.time.toFixed(3)}`; }).join('\n');
 function ddHTML(which) {
   const cur = which === 'A' ? A : B, other = which === 'A' ? B : A;
   const it = i => `<button type="button" class="it ${i === cur ? 'pickd' : ''} ${INFO[i].valid === false ? 'inv' : ''}" data-i="${i}" title="${esc(INFO[i].virtual ? segSources(i) : '')}"><b>${esc(lapName(i))}</b><span class="mut">${INFO[i].valid === false ? 'invalid' : (INFO[i].src === 'session' && M.best ? (INFO[i].time === M.best ? 'best' : '+' + (INFO[i].time - M.best).toFixed(3)) : '')}</span>${INFO[i].src === 'ref' ? `<em>${INFO[i].virtual ? '<span class="vl">virtual lap</span> · ' : ''}${esc(INFO[i].session_type)} · ${esc(dShort(INFO[i].date, true))} · ${esc(INFO[i].car)}</em>` : ''}</button>`;
-  let h = which === 'B' ? (NOREF ? `<div class="mut" style="font-size:12px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--best)">All my laps:</b> your fastest lap of this session (lap ${esc(INFO[FASTEST].lap)}, ${fmt(INFO[FASTEST].time)}) in purple, every other clean lap next to it. Pick any lap below to compare two laps again.</div><button type="button" class="brw" data-noref="0">Back to comparing two laps</button>`
-    : `<div class="mut" style="font-size:12px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--ref)">Compared with:</b> ${refExplain(B)}</div><button type="button" class="brw" data-noref="1" title="Your fastest lap of this session against all your other laps: per-lap tables on Technique and Corners, every lap in the traces">All my laps · fastest highlighted</button>`) : '<div class="mut" style="font-size:12px;margin:0 2px 8px">The lap being analysed (blue everywhere).</div>';
+  let h = which === 'B' ? (NOREF ? `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--best)">All my laps:</b> your fastest lap of this session (lap ${esc(INFO[FASTEST].lap)}, ${fmt(INFO[FASTEST].time)}) in purple, every other clean lap next to it. Pick any lap below to compare two laps again.</div><button type="button" class="brw" data-noref="0">Back to comparing two laps</button>`
+    : `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--ref)">Compared with:</b> ${refExplain(B)}</div><button type="button" class="brw" data-noref="1" title="Your fastest lap of this session against all your other laps: per-lap tables on Technique and Corners, every lap in the traces">All my laps · fastest highlighted</button>`) : '<div class="mut" style="font-size:14px;margin:0 2px 8px">The lap being analysed (blue everywhere).</div>';
   h += segHTML();
   const qs = picksNow(other);
   if (qs.length) h += `<h4>Quick picks</h4><div class="qp">${qs.map(q => `<button type="button" data-q="${esc(q.k)}" class="${q.i === cur ? 'on' : ''}" title="${esc(q.tip + ' · ' + lapName(q.i))}">${esc(q.label)}${INFO[q.i].virtual ? ' <span class="dim">(virtual)</span>' : ''}</button>`).join('')}</div>`;
@@ -399,7 +400,7 @@ const GLOSS = [
   ['Apex', 'The slowest point of the corner (lowest speed), usually close to the inside.'],
   ['Trail braking', 'Staying partly on the brake while you turn in, then releasing smoothly towards the apex.'],
   ['Coasting', 'Neither pedal pressed. Usually wasted time.'],
-  ['σ (spread)', 'Typical lap-to-lap scatter of a number (standard deviation). Small = you repeat yourself.'],
+  ['Spread', 'How much a number changes from lap to lap. Small = you repeat yourself.'],
   ['g', 'Acceleration in multiples of gravity. Cars like the MX-5 reach about 1.3–1.5 g, GT3 cars 2–3 g, braking and cornering.'],
   ['Friction circle (g-g)', 'Braking, cornering and accelerating share the tyre grip; the plot shows how much of it you use.'],
   ['ABS %', 'Share of braking with ABS working. Some at the start of a hard stop = at the limit.'],
@@ -429,7 +430,7 @@ function syncHeader() {
   if (NOREF) { $('cRl').textContent = 'ALL MY LAPS · FASTEST'; $('cRd').innerHTML = ''; $('cR').textContent = `Lap ${INFO[FASTEST].lap} · ${fmt(INFO[FASTEST].time)}`; $('cRs').innerHTML = `vs ${OTHERS.length} other clean lap${OTHERS.length === 1 ? '' : 's'}`; }
   document.body.classList.toggle('nosame', SAMEPAIR());
   if (SAMEPAIR() && typeof MAPMODE !== 'undefined' && MAPMODE === 'delta') { MAPMODE = 'speed'; const pl = $('pl-map'); if (pl) pl.querySelectorAll('[data-mm]').forEach(x => x.classList.toggle('on', x.dataset.mm === 'speed')); }
-  const dt = $('dT'); dt.textContent = SAMEPAIR() ? '–' : Math.abs(g) < 0.0005 ? '0.000' : sgn(g); dt.style.color = b.virtual || SAMEPAIR() ? 'var(--fg)' : g > 0.0005 ? 'var(--loss)' : g < -0.0005 ? 'var(--gain)' : 'var(--fg)';   // vs a virtual optimal you are always slower by construction: no alarm colour
+  const dt = $('dT'); dt.textContent = SAMEPAIR() ? '–' : Math.abs(g) < 0.0005 ? '0.000 s' : sgn(g) + ' s'; $('dTl').textContent = SAMEPAIR() ? 'all my laps: no reference' : Math.abs(g) < 0.0005 ? 'same as the reference' : g > 0 ? 'you are slower than the reference' : 'you are faster than the reference'; dt.style.color = b.virtual || SAMEPAIR() ? 'var(--fg)' : g > 0.0005 ? 'var(--loss)' : g < -0.0005 ? 'var(--gain)' : 'var(--fg)';   // vs a virtual optimal you are always slower by construction: no alarm colour
   dt.parentElement.title = 'Your lap time minus the reference lap time: + = you are slower'; dt.title = b.virtual ? 'Gap to a virtual lap built from best corners: an optimistic target, usually about half of it is realistic' : '';
   const w = $('carwarn'); w.hidden = !diff && !REF_NOTE; w.textContent = diff ? `different car: steering/gears not comparable (${shortCar(a.car)} vs ${shortCar(b.car)})` : REF_NOTE;
   $('chipA').title = 'You: ' + lapName(A) + (a.virtual ? '\n' + segSources(A) : '') + '\n(click to change)';
@@ -504,14 +505,82 @@ function setMoreTabs(on, n) {
   const t = $('tabs'), b = $('tabMore'); t.classList.toggle('all', on); if (b) b.textContent = on ? 'Fewer ◂' : `More sheets (${n != null ? n : t.querySelectorAll('.tab.adv').length}) ▸`;
   try { localStorage.setItem('ibt-more-tabs', on ? '1' : '0'); } catch (e) {}
 }
+// ---------------------------------------------------------------- Essentials / details, words, legend
+// Every main sheet opens with its essential panels only (fewer columns, fewer rows). "Show details" (per sheet, remembered, key D) adds the
+// other panels and every element marked class "dx". ESS lists the panels that stay; the layouts of the two modes are in the CSS (#sh-x:not(.det)).
+const ESS = {summary: ['stiles', 'slap'], driver: ['dside', 'traces', 'corn'], corners: ['clist', 'cmap', 'cmet'], braking: ['bclist', 'btr', 'bmap'],
+  technique: ['tqadv'], consist: ['klaps', 'ktr', 'kstd'], car: ['cside', 'tyres', 'chas']};
+let DET = {}; try { DET = JSON.parse(localStorage.getItem('ibt-details-v1') || '{}') || {}; } catch (e) { DET = {}; }
+const detOn = id => !ESS[id] || !!DET[id];
+function tagEss(id, el) { if (ESS[id]) el.querySelectorAll(':scope>.panel').forEach(p => { if (!ESS[id].includes(p.dataset.p)) p.classList.add('sx'); }); }
+function syncDetails(id) {
+  const el = $('sh-' + id), b = $('detBtn'), has = !!ESS[id], on = detOn(id);
+  if (el) el.classList.toggle('det', on);
+  if (b) { b.hidden = !has; b.textContent = on ? 'Essentials only' : 'Show details'; b.title = on ? 'Hide the secondary panels and the extra numbers on this sheet (key D)' : 'Show every panel and every number on this sheet (key D)'; }
+  renderWords(id);
+}
+function toggleDetails(id) {
+  if (!ESS[id]) return;
+  DET[id] = !detOn(id); try { localStorage.setItem('ibt-details-v1', JSON.stringify(DET)); } catch (e) {}
+  if (!detOn(id) && FOCUS[id] && !ESS[id].includes(FOCUS[id])) applyFocus(id, null);
+  syncDetails(id); dirty(c => c.sheet === id); requestAnimationFrame(() => { observeAll(); flush(); afterResize(); updateValues(); setTimeout(() => { flush(); afterResize(); }, 80); });
+}
+document.addEventListener('click', e => { if (e.target.closest('#detBtn')) toggleDetails(SHEET); });
+document.addEventListener('keydown', e => {
+  if ((typeof LB !== 'undefined' && LB.open) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+  if (e.key === 'd' || e.key === 'D') toggleDetails(SHEET);
+});
+// "Words on this page": only the terms the open sheet uses, one plain sentence each, always visible under the sheet
+const WORDS = {
+  'Reference': 'the lap you compare with, shown in orange. Change it in the box at the top.',
+  'Delta': 'your lap time minus the reference time. A plus sign means you are slower.',
+  'Brake point': 'where you start braking, in metres from the start/finish line.',
+  'Apex': 'the slowest point of a corner, usually close to the inside edge.',
+  'Entry, exit, straight after': 'the corner split in three: brake point to apex, apex to full throttle, and the straight that follows.',
+  'Corner (segment)': 'one corner measured from its brake point to the next corner\'s brake point, so it includes the straight after it.',
+  'Clean lap': 'a valid lap within 5 % of your best time, without a pit stop or crash. Averages use clean laps only.',
+  'Optimal · session, all-time': 'a made-up lap that joins your best piece of every corner, from this session only (session) or from all your sessions with this car (all-time). You never drove it.',
+  'Optimal lap': 'a made-up lap that joins your best piece of every corner. You never drove it; expect to reach about half of the gap.',
+  'Focus corner': 'a corner where you lose time again and again over your recent sessions.',
+  'Pattern': 'something that shows up over several sessions, not only on one lap.',
+  'Spread': 'how much a number changes from lap to lap. Small means you repeat yourself.',
+  'Goal': 'one corner with a brake point, speed or throttle target that you try to hit lap after lap.',
+  'Trail braking': 'keeping a little brake on while you turn in, then easing off towards the apex.',
+  'Coasting': 'neither brake nor throttle pressed.',
+  'Throttle pick-up': 'how long it takes from the first throttle after the apex to full throttle.',
+  'Input quality': 'how calm and tidy your steering and pedals are in a corner.',
+  'ABS': 'the anti-lock brakes pulsing when a wheel is about to lock.',
+  'Upshift': 'changing up a gear. "7 early, 0 late" means 7 shifts well below the best rpm for that gear and none well above it.',
+  'Limiter': 'the engine\'s rev limit, where it cannot rev any higher.',
+  'g': 'a force in multiples of gravity; 1 g feels like your own weight.',
+  'Friction circle': 'braking, cornering and accelerating share the tyres\' grip; the plot shows how much of it you use.',
+  'Stint': 'a run between two pit stops.',
+  'FFB clipping': 'the wheel force reached its maximum, so small details are lost.'};
+const SHEET_WORDS = {   // [terms always shown, extra terms with "Show details"]
+  summary: [['Reference', 'Apex', 'Brake point', 'Clean lap', 'Spread', 'Goal'], ['Entry, exit, straight after', 'Pattern', 'Optimal lap', 'Focus corner']],
+  driver: [['Reference', 'Delta', 'Corner (segment)', 'Brake point', 'Clean lap'], ['Optimal · session, all-time', 'Upshift', 'Apex', 'Focus corner']],
+  corners: [['Brake point', 'Apex', 'Reference'], ['Corner (segment)', 'Entry, exit, straight after', 'Goal', 'Focus corner', 'Input quality', 'Trail braking', 'Throttle pick-up', 'Coasting']],
+  braking: [['Brake point', 'Apex', 'Reference'], ['Trail braking', 'ABS', 'Input quality', 'Throttle pick-up']],
+  technique: [['Brake point', 'Apex', 'Reference'], ['Trail braking', 'Coasting', 'Upshift', 'Limiter', 'Throttle pick-up', 'ABS']],
+  consist: [['Spread', 'Clean lap', 'Corner (segment)'], ['Delta', 'Friction circle', 'g', 'Coasting']],
+  car: [['Reference', 'g'], ['Upshift', 'Limiter', 'FFB clipping']],
+  setup: [['Reference'], []], channels: [['g'], []], stint: [['Stint', 'Clean lap'], []], race: [['Stint'], []]};
+function renderWords(id) {
+  const el = $('words'); if (!el) return;
+  const sw = SHEET_WORDS[id] || [[], []], list = sw[0].concat(detOn(id) ? sw[1] : []);
+  el.innerHTML = '<div class="wleg">' + LEGEND + '</div>' + (list.length ? '<b class="wh">Words on this page</b>' + list.map(t => `<span><b>${esc(t)}</b> ${esc(WORDS[t])}</span>`).join('') : '');
+}
+const LEGEND = '<span class="lgd"><i style="background:var(--you)"></i>You</span><span class="lgd"><i style="background:var(--ref)"></i>Reference</span><span class="lgd"><i style="background:var(--best)"></i>Your best</span><span class="lgd"><i style="background:var(--gain)"></i>Faster ▼</span><span class="lgd"><i style="background:var(--loss)"></i>Slower ▲</span>';
 function openSheet(id) {
   if (!SH[id]) return;
   closeDD(); SHEET = id; document.body.dataset.sheet = id;
   const s = SH[id], el = $('sh-' + id);
-  if (!s.built) { el.innerHTML = s.html(); s.built = true; observeAll(); if (s.init) s.init(); }
+  if (!s.built) { el.innerHTML = s.html(); s.built = true; tagEss(id, el); observeAll(); if (s.init) s.init(); }
   document.querySelectorAll('.sheet').forEach(x => x.classList.toggle('on', x === el));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.s === id));
-  applyFocus(id, FOCUS[id] || null, false);
+  syncDetails(id);
+  applyFocus(id, ESS[id] && !detOn(id) && !ESS[id].includes(FOCUS[id]) ? null : FOCUS[id] || null, false);
   syncChips();
   if (s.onOpen) s.onOpen();
   requestAnimationFrame(() => { flush(); afterResize(); updateValues(); });
@@ -535,4 +604,4 @@ document.addEventListener('keydown', e => {
   else if (k === 'g' || k === 'G') { if (HAS_IDEAL) { SHOWGEO = !SHOWGEO; dirty(c => c.geo); flush(); } }
 });
 let SHOWGEO = false;
-$('status').innerHTML = `<span><kbd>←</kbd><kbd>→</kbd>cursor <kbd>Shift</kbd>10×</span><span><kbd>[</kbd><kbd>]</kbd>zoom</span><span><kbd>C</kbd>/<kbd>Shift C</kbd>corner</span><span><kbd>R</kbd>reference</span><span><kbd>L</kbd>browse laps</span><span><kbd>F</kbd>focus panel <kbd>Esc</kbd>back</span><span><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd>sheets</span><span><kbd>G</kbd>geometric line</span><span class="r">Pit Notes · ${esc(M.track)} · ${NS} laps · ${REFS.length} reference lap${REFS.length === 1 ? '' : 's'}</span>`;
+$('status').innerHTML = LEGEND + `<span><kbd>D</kbd>details</span><span><kbd>←</kbd><kbd>→</kbd>cursor <kbd>Shift</kbd>10×</span><span><kbd>[</kbd><kbd>]</kbd>zoom</span><span><kbd>C</kbd>/<kbd>Shift C</kbd>corner</span><span><kbd>R</kbd>reference</span><span><kbd>L</kbd>browse laps</span><span><kbd>F</kbd>focus panel <kbd>Esc</kbd>back</span><span><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd>sheets</span><span><kbd>G</kbd>geometric line</span><span class="r">Pit Notes · ${esc(M.track)} · ${NS} laps · ${REFS.length} reference lap${REFS.length === 1 ? '' : 's'}</span>`;

@@ -22,23 +22,65 @@ Not affiliated with or endorsed by iRacing.com Motorsport Simulations.
 
 ## Install
 
-You need Windows 10 or 11 and iRacing. About five minutes, internet needed, no admin rights.
+You need Windows 10 or 11 and iRacing. It takes about 5 minutes, needs an internet connection, and does not need administrator rights.
 
-1. Download `Pit-Notes-Setup.zip` from the [latest release](../../releases/latest).
-2. Right-click the zip, choose "Extract All...", then double-click `Setup.exe`.
-   Windows may say "Windows protected your PC" because the file is not signed: click "More info", then "Run anyway".
-3. Close iRacing while Setup runs. It turns on telemetry recording in iRacing's `app.ini`.
+1. **Download.** On the [latest release](../../releases/latest) page, click `Pit-Notes-Setup.zip`. Your browser saves it in your Downloads folder.
+2. **Unzip it.** Open your Downloads folder, right-click `Pit-Notes-Setup.zip`, choose "Extract All...", then click "Extract". A new folder opens. (Do not start Setup from inside the zip: it will not find its files.)
+3. **Start Setup.** In the new folder, double-click `Setup` (it may show as `Setup.exe`).
+4. **Windows shows a warning.** A blue box appears: "Windows protected your PC". At first its only button says "Don't run". Click the small text **More info**, then click the button **Run anyway**.
+   Windows shows this because Setup is not signed with a paid code-signing certificate. That is normal for free hobby tools; it does not mean Windows found anything wrong. If you prefer to look first: Setup.exe only starts `install.ps1`, a plain text file in the same folder that you can open in Notepad, and all the source code is on this page.
+5. **Wait while Setup works.** A black window counts through "Step 1 of 5" to "Step 5 of 5" and says what each step does and about how long it takes. If iRacing is open, it asks you to close it (see below) and continues by itself. Leave the window open until it says **Installed. You can close this window.**
+   Setup asks one question at the end: press Enter to start Pit Notes now, or type `n` and press Enter to finish without starting it.
+6. **If something goes wrong,** the window says what happened and what to do. Most often it is the internet connection: check it and start Setup again. Setup can be run again at any time and does not install anything twice.
 
-Setup installs its own private Python. Nothing else on your PC changes. To remove it, run `Uninstall.cmd` in `%LOCALAPPDATA%\iRacingCoach`.
+### Want to check the download first? (optional)
+
+You can skip this. It is for people who like to verify a file before running it.
+
+The release page lists the file's SHA-256, a fingerprint of the exact file. To compute yours, press the Windows key, type `PowerShell`, press Enter, and paste this line:
+```
+Get-FileHash "$env:USERPROFILE\Downloads\Pit-Notes-Setup.zip" -Algorithm SHA256
+```
+If the long code under "Hash" matches the one on the release page, the file is the one that was published. If it does not match, do not run it, and download it again from the release page.
+
+The release page shows the SHA-256 in its description, next to the download.
+
+### What Setup changes on your PC
+
+- **A folder for the app**, `Pit Notes`, inside your Windows user's local app data. It holds Pit Notes and its own copy of Python that nothing else on your PC uses. The folder is named `iRacingCoach` for historical reasons.
+- **One setting in iRacing.** iRacing only saves telemetry files if a setting in its file `Documents\iRacing\app.ini` is on. Setup turns on four related lines there (and saves a copy of your old file next to it as `app.ini.bak-coach`). Nothing else in the file is touched. iRacing must be closed while this happens; Setup waits until you have closed it.
+- **Shortcuts.** A `Pit Notes` icon on your desktop, and a Start menu folder `Pit Notes` with `Pit Notes`, `Pit Notes (console)` (a version with a window that shows what it is doing, for finding problems) and `Uninstall Pit Notes`.
+
+A **telemetry file** is what iRacing records of a drive: speed, brake, throttle, steering and so on, lap after lap. Pit Notes reads these files from `Documents\iRacing\telemetry`. A **clean lap** is a full lap at your normal pace: not an in-lap or out-lap, and no big off or spin that makes it much slower than your best.
+
+### What it sends over the internet
+
+Nothing from your telemetry, your name or your laps ever leaves your PC. Pit Notes only downloads things:
+
+- **During Setup:** the small helper program `uv` and Python itself, from github.com (astral-sh/uv and astral-sh/python-build-standalone), and the Python packages Pit Notes needs (numpy, scipy, pyyaml, plotly, pyirsdk) from pypi.org, Python's official package site.
+- **While Pit Notes runs:** the chart library Plotly from cdn.plot.ly when a page is opened, and, once for each track it has no outline for, an outline of that track from OpenStreetMap (overpass-api.de). That request contains the track's map position, nothing about you.
+
+### Uninstall
+
+Press the Windows key, type `Uninstall Pit Notes` (or open Start menu, Pit Notes, Uninstall Pit Notes) and press Enter. Close iRacing first. Uninstall:
+
+- puts the iRacing setting back the way it was before Setup (only the lines Setup changed, and only if you have not changed them again since),
+- removes both shortcuts and the Pit Notes folder,
+- asks whether to keep your goals, settings and reports (Enter keeps them; they stay in the Pit Notes folder so a later install continues where you left off),
+- never touches your iRacing telemetry files.
+
+Pit Notes does not appear in the Windows "Installed apps" list; use the Start menu entry. If you cannot find it, see [docs/INSTALL.md](docs/INSTALL.md) for other ways, including undoing the iRacing setting by hand.
 
 ## Your first session
 
-1. Start **Pit Notes** from the desktop icon. It runs in the background and opens the dashboard. The first time, it asks for your iRacing name.
-2. Drive five or more clean laps in a practice session, then get out of the car.
-3. About a minute later the session appears. Open it and read the next step at the top.
+1. Start **Pit Notes** from the desktop icon. It runs in the background (there is no program window; it opens the dashboard in your browser). The first time, the dashboard asks for your iRacing name. Pick it from the list or type it exactly as iRacing shows it. "Later" skips this for now: nothing is saved and it asks again the next time you open Pit Notes. You can change the name any time: Coach (top right), then iRacing name, then Change.
+2. In iRacing, drive 5 or more clean laps in any session, then get out of the car (back to the garage).
+3. About a minute later the session appears in the dashboard by itself. Open it and read the next step at the top. If you see "Practice plan" at the top right, it lists the corners to work on.
 4. On the Corners sheet, click "Set as goal" for that corner, then drive again.
 
-To stop it: Coach menu (top right), "Quit coach". If something goes wrong: Coach menu, "Show log" or "Copy log", and open an issue here with the log.
+**How do I know it worked?** Start Pit Notes and open the dashboard: before your first drive it shows "No sessions yet" with what to do next. After your first drive it lists the session. **Nothing after a few minutes?** The empty dashboard page explains the two usual causes: telemetry recording is off (look for new `.ibt` files in `Documents\iRacing\telemetry`; if there are none, close iRacing, run Setup again, start iRacing and drive again) or your files are in another folder (Pit Notes shows where it looks; copy the files into the first folder).
+
+To stop it: Coach (top right), then Quit coach. If something goes wrong: Coach, then "Show log" or "Copy log", and open an issue here with the log.
 
 ## Not in this version
 
@@ -51,7 +93,7 @@ These exist in the author's own build but are left out until they have been test
 
 ## Good to know
 
-- **Privacy.** Everything stays on your PC. The only network use is loading the chart library (Plotly) from its CDN and, once per unknown track, a track outline from OpenStreetMap.
+- **Privacy.** Everything stays on your PC. See "What it sends over the internet" above.
 - **Early version.** It has been used on two PCs. Expect rough edges on setups the author doesn't have (triple screens, VR, other telemetry folders). Bug reports are welcome; there is no support promise.
 - **The log contains your Windows user name** in file paths. Check it before posting.
 
