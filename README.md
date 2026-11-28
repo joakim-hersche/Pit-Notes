@@ -97,15 +97,6 @@ Pit Notes does not appear in the Windows "Installed apps" list; use the Start me
 
 To stop it: Coach (top right), then Quit coach. If something goes wrong: Coach, then "Show log" or "Copy log", and open an issue here with the log.
 
-## Not in this version
-
-These exist in the author's own build but are left out until they have been tested more:
-
-- in-car overlays (goal coach, fuel and stints)
-- the race planner
-- other drivers' laps as a reference
-- recording of race results (finishing position, wins)
-
 ## Good to know
 
 - **Privacy.** Everything stays on your PC. See "What it sends over the internet" above.
