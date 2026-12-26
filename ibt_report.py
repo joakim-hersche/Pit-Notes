@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ibt_reader import IBT, read_ibt  # noqa: E402
+from ibt_reader import IBT, read_ibt, recording_driver  # noqa: E402
 from library import Library, car_class  # noqa: E402
 import analysis  # noqa: E402
 import channels as channels_mod  # noqa: E402
@@ -91,6 +91,7 @@ def _my_name() -> str:
 
 
 ME_DRIVER = _my_name()                     # your iRacing name (as in the telemetry; my_name.txt, set in the workbook): marked "me" in driver lists
+DRIVER_IDS: dict = {}                      # {iRacing account id: name}, learned from the recordings and kept in the library: names the driver of team stints
 CLEAN_PCT = 1.05                           # a lap is "clean" (typical pace) if valid and time <= 105 % of the session's best valid lap; out/in laps are already invalid (pit flag).
                                            # Used for focus corners / practice plan and exported per lap as laps[].clean
 FUEL_EFFECT_S_PER_L = 0.03                 # lap time gained per litre of fuel burned off (stint fuel correction)
@@ -528,6 +529,10 @@ def session_meta(f: IBT, session_num: int) -> dict:
         if m:
             when = utc = datetime.strptime(f"{m.group(1)} {m.group(2)}:{m.group(3)}:{m.group(4)}", "%Y-%m-%d %H:%M:%S")
 
+    driver, listed = recording_driver(si, DRIVER_IDS, ME_DRIVER)
+    if listed and driver and di.get("DriverUserID"):
+        DRIVER_IDS[str(di["DriverUserID"])] = driver
+
     name_car, name_track = _name_parts(f.path)
     track = wi.get("TrackDisplayName") or wi.get("TrackName") or name_track or "Unknown track"
     track_id = wi.get("TrackID")
@@ -549,7 +554,8 @@ def session_meta(f: IBT, session_num: int) -> dict:
         "country": wi.get("TrackCountry") or "",
         "car": car,
         "car_class": car_class(me.get("CarClassShortName"), car),
-        "driver": me.get("UserName") or "",
+        "driver": driver,
+        "team": team_best(f, session_num) if wi.get("TeamRacing") else None,
         "session_type": stype or f"Session {session_num}",
         "event_type": wi.get("EventType") or "",
         "date": when.strftime("%Y-%m-%d %H:%M") if when else "",
@@ -566,6 +572,20 @@ def session_meta(f: IBT, session_num: int) -> dict:
     }
 
 
+def team_best(f: IBT, session_num: int) -> dict | None:
+    """Team races: the car's fastest lap (any driver) by the end of this stint, as iRacing shows it: {"name", "best", "lap"}.
+    The teammate's own laps are never in this PC's telemetry."""
+    di = f.session_info.get("DriverInfo", {}) or {}
+    car = next((d for d in di.get("Drivers", []) or [] if d.get("CarIdx") == di.get("DriverCarIdx")), {})
+    if not (f.has("LapBestLapTime") and f.has("LapBestLap") and f.has("SessionNum")):
+        return None
+    t = _chan(f, "LapBestLapTime")
+    k = np.flatnonzero((_chan(f, "SessionNum") == session_num) & np.isfinite(t) & (t > 0))
+    if not k.size:
+        return None
+    return {"name": car.get("TeamName") or "", "best": round(float(t[k[-1]]), 3), "lap": int(_chan(f, "LapBestLap")[k[-1]])}
+
+
 def field_info(f: IBT, session_num: int) -> dict | None:
     """The field of an online session from the file's session info: drivers, strength of field (mean iRating) and the
     qualifying classification (every car's best time), for the car + track page.  The race result itself is never in
@@ -578,7 +598,7 @@ def field_info(f: IBT, session_num: int) -> dict | None:
         return None
     ir = [d.get("IRating") for d in drivers if (d.get("IRating") or 0) > 0]
     out = {"n": len(drivers), "sof": round(sum(ir) / len(ir)) if ir else None,
-           "my_irating": next((d.get("IRating") for d in drivers if d.get("CarIdx") == me), None)}
+           "my_irating": next((d.get("IRating") for d in drivers if d.get("CarIdx") == me and recording_driver(si)[1]), None)}
     sessions = (si.get("SessionInfo", {}) or {}).get("Sessions", []) or []
     for s in sessions:   # the qualifying session before this one (lone qualify or open qualify)
         if "qualif" not in str(s.get("SessionType", "")).lower() or s.get("SessionNum", 0) >= session_num:
@@ -589,6 +609,7 @@ def field_info(f: IBT, session_num: int) -> dict | None:
         ranked = sorted(times.values())
         mine = times.get(me)
         out["quali"] = {"n": len(ranked), "pole": ranked[0], "median": ranked[len(ranked) // 2] if len(ranked) % 2 else (ranked[len(ranked) // 2 - 1] + ranked[len(ranked) // 2]) / 2,
+                        "team": bool((si.get("WeekendInfo", {}) or {}).get("TeamRacing")),   # the car's lap: maybe the teammate's
                         "mine": mine, "pos": (sorted(times.values()).index(mine) + 1) if mine else None}
     for s in sessions:   # rarely present: a finished race in the same file (e.g. when you stayed in the car)
         if s.get("SessionNum") == session_num and s.get("ResultsPositions"):
@@ -1254,6 +1275,7 @@ def main(argv=None) -> int:
     if trackline is None and not args.no_ideal:
         print("  ! scipy not installed: no ideal line (pip install scipy)", file=sys.stderr)
     lib = Library(out, SCRIPT_DIR / "tracks_names")
+    DRIVER_IDS.update(lib.data.get("driver_ids") or {})
     if args.rebuild:
         lib.reset_templates()  # corner templates are re-created from the first session seen per track
     # a new version of the tool (template or analysis code changed): re-process every session once, keep corner templates
@@ -1329,6 +1351,7 @@ def main(argv=None) -> int:
                 (out / "sessions" / f"{old}.laps.js").unlink(missing_ok=True)
         lib.mark_file(p, new_slugs, st)
         lib.save()  # after every file: an interrupted run loses at most the file in progress
+    lib.data["driver_ids"] = dict(DRIVER_IDS)
     lib.save()
     lib.refresh_alltime(out)  # later sessions may have improved earlier sessions' all-time theoretical
     lib.save()

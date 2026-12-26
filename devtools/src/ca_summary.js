@@ -169,6 +169,9 @@ function workOn() {   // THE next step, by priority: 1 consistency, 2 an unmet g
   return mk(wc.src === 'pattern' ? 'plan' : 'corner', ci, ad ? ad.instr : `${cHead(ci)}: no clear cause, the loss is spread out.`, why,
     sgo('corners', 'Open ' + esc(cLab(ci)) + ' in Corners', ci) + setg + `<span class="dx">${sgo('technique', 'Technique', ci)}</span>`, '', ad ? ad.evBlock : '', ad ? ad.head : '');
 }
+// team races: iRacing shows the car's fastest lap, whoever drove it; the teammate's laps are not in this recording
+const teamBestTxt = () => !M.team || !M.team.best || LAPS.some(l => l.lap === M.team.lap && Math.abs(l.time - M.team.best) < 0.05) ? ''
+  : `Car's fastest so far: ${fmt(M.team.best)} (lap ${M.team.lap}, not in this stint)`;
 function sumTilesHTML() {   // the dash row: four numbers at a glance
   const cl = LAPS.filter(isClean).map(l => l.time), sd = cl.length >= 3 ? stdev(cl) : null, spread = cl.length >= 3 ? Math.max(...cl) - Math.min(...cl) : null;
   const prev = (TREF.sessions || []).filter(s => s.slug !== D.slug && s.driver === M.driver && s.car === M.car && s.best != null).sort((p, q) => p.best - q.best)[0];
@@ -176,7 +179,7 @@ function sumTilesHTML() {   // the dash row: four numbers at a glance
   const g = INFO[A].time - INFO[B].time;
   const gr = typeof goalRows === 'function' ? goalRows() : [], met = gr.filter(r => r.met).length, meas = gr.filter(r => r.n > 0);   // the same rows as the Goals panel below
   const tile = (lab, val, sub, cls = '') => `<div class="stile"><small>${lab}</small><b class="${cls}">${val}</b><span>${sub}</span></div>`;
-  return `<div class="stiles">${tile('Best lap', fmt(M.best), pbTxt)}`
+  return `<div class="stiles">${tile(M.team ? 'Your best lap' : 'Best lap', fmt(M.best), pbTxt + (teamBestTxt() ? '<br>' + teamBestTxt() : ''))}`
     + (NOREF ? tile('Fastest vs typical', OTHERS.length ? '−' + (median(OTHERS.map(i => LAPS[i].time)) - INFO[FASTEST].time).toFixed(3) + ' s' : '–', OTHERS.length ? `faster: lap ${esc(INFO[FASTEST].lap)} vs your other ${OTHERS.length} clean laps` : 'needs more clean laps', 'cg') : tile('Vs reference', Math.abs(g) < 0.0005 ? '0.000 s' : sgn(g) + ' s', `${Math.abs(g) < 0.0005 ? 'same as' : g > 0 ? 'slower than' : 'faster than'} ${esc(tagOf(B))}`, INFO[B].virtual ? '' : g > 0.0005 ? 'cl' : g < -0.0005 ? 'cg' : ''))
     + tile('Consistency', sd == null ? '–' : '±' + sd.toFixed(2) + ' s', sd == null ? 'needs 3 clean laps' : `${cl.length} clean laps · ${spread <= 1 ? '<span class="cg">consistent</span>' : '<span class="cwn">work on it first</span>'}`)
     + tile('Goals', gr.length ? `${met} / ${gr.length}` : '–', gr.length ? (meas.length ? 'goals met this session' : 'no laps at a goal corner yet') : 'no goal yet', meas.length ? goalCls(met === gr.length) : '') + '</div>';

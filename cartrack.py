@@ -241,8 +241,9 @@ def _pace_chart(rows, pb) -> tuple[str, dict]:
 
 
 def _good_quali(q: dict, pb) -> bool:
-    """A qualifying lap that shows your pace (not a spin / cut-short run): within 3 % of your PB."""
-    return bool(q.get("mine") and pb and q["mine"] <= pb * 1.03)
+    """A qualifying lap that shows your pace (not a spin / cut-short run): within 3 % of your PB.  Never in team races: the
+    car's qualifying lap may be the teammate's."""
+    return bool(not q.get("team") and q.get("mine") and pb and q["mine"] <= pb * 1.03)
 
 
 def _field_table(races, pb) -> str:

@@ -23,6 +23,7 @@ import numpy as np
 import bests as BESTS
 import corners as CORN
 import features
+from ibt_reader import recording_driver
 
 # Optional parts (left out of the public release): other cars' laps (others.py) and race results (results.py).  Without
 # them the engine just skips recording other cars and race classifications; goal measurement is unaffected.
@@ -610,13 +611,17 @@ class Engine:
         sn = int(tick.get("SessionNum") or 0)
         stype = next((s.get("SessionType") for s in sessions if s.get("SessionNum") == sn), None) or f"Session {sn}"
         me = next((d for d in di.get("Drivers") or [] if d.get("CarIdx") == di.get("DriverCarIdx")), {})
+        try:
+            my_name = (Path(__file__).resolve().parent / "my_name.txt").read_text(encoding="utf-8-sig").strip()
+        except OSError:
+            my_name = ""
         tid = wi.get("TrackID")
         suid = tick.get("SessionUniqueID")
         return {"uid": f"{wi.get('SessionID')}-{wi.get('SubSessionID')}-{sn}-{int(suid) if suid is not None else 'x'}-{tid}-{me.get('CarScreenName')}",
                 "suid": None if suid is None else int(suid),
                 "track_id": tid, "track": wi.get("TrackDisplayName") or wi.get("TrackName") or "", "track_config": wi.get("TrackConfigName") or "",
                 "track_name": wi.get("TrackName") or "",
-                "car": me.get("CarScreenName") or "", "driver": me.get("UserName") or "", "session_type": stype, "session_num": sn,
+                "car": me.get("CarScreenName") or "", "driver": recording_driver(si, None, my_name)[0], "session_type": stype, "session_num": sn,
                 "track_len_m": (_num(wi.get("TrackLength"), 0) or 0) * 1000, "my_idx": di.get("DriverCarIdx"),
                 "timed": _is_timed(next((s for s in sessions if s.get("SessionNum") == sn), {}))}
 

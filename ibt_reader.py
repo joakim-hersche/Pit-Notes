@@ -181,6 +181,27 @@ def read_ibt(path: str | Path) -> IBT:
     return IBT(path, tick_rate or 60, int(start_date) if start_date < 2**40 else 0, vars_, session_info, data)
 
 
+def recording_driver(session_info: dict, ids: dict | None = None, my_name: str = "") -> tuple[str, bool]:
+    """(name of the driver who made this recording, does the car's entry in the driver list name them?)
+
+    Why: in team races the car's entry is the driver iRacing last had in the car, and right after a driver swap that is
+    still the previous one, so whole stints were credited to the teammate.  Telemetry is only written on the PC of the
+    driver in the car, and DriverUserID is that PC's account: it decides.  The name for the account comes from `ids`
+    ({account id: name}, learned from recordings where both agree), else `my_name`, unless my_name is known to belong to
+    another account (a friend's file)."""
+    di = (session_info or {}).get("DriverInfo") or {}
+    car = next((d for d in di.get("Drivers") or [] if d.get("CarIdx") == di.get("DriverCarIdx")), {})
+    listed, uid = car.get("UserName") or "", di.get("DriverUserID")
+    if not uid or not car.get("UserID") or uid == car["UserID"]:
+        return listed, True
+    ids = {str(k): v for k, v in (ids or {}).items()}
+    if ids.get(str(uid)):
+        return ids[str(uid)], False
+    if my_name and my_name not in ids.values() and my_name != listed:
+        return my_name, False
+    return listed, False
+
+
 if __name__ == "__main__":
     import sys
 
