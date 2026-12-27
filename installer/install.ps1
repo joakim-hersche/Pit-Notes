@@ -325,7 +325,8 @@ try {
             $teamNote = "NOT connected: Git is missing. Install it from git-scm.com (all default answers), then click Update in Pit Notes."
         } else {
             Say "Checking the connection. If a GitHub sign-in window opens, sign in with the account that was invited."
-            $res = (& $py $sync --check | Select-Object -Last 1)
+            $acc = if ("$env:PITNOTES_USER" -match '^[A-Za-z0-9-]{1,39}$') { @("--account", "$env:PITNOTES_USER") } else { @() }   # from team.ps1
+            $res = (& $py $sync --check @acc | Select-Object -Last 1)
             while ($LASTEXITCODE -eq 2) {      # 2 = GitHub answered, but this account has no access
                 Write-Host "  $($res -replace '^ERROR ', '')" -ForegroundColor Yellow
                 $u = (Read-Host "  Type the GitHub user name that was invited and press Enter, or just press Enter to skip").Trim()
