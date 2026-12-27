@@ -127,7 +127,7 @@ try {
     }
     # the public version over the full one: never by accident (overlays and the Update button go), but on request.
     # The parts the public version does not have are removed then: left behind, they would run with newer files around them.
-    $extra = @("overlay.py", "planner.py", "race_planner.html", "others.py", "results.py", "teamsync.py", "team.json", "team_state.json", "VERSION")
+    $extra = @("overlay.py", "planner.py", "race_planner.html", "others.py", "results.py", "teamsync.py", "phone.py", "team.json", "team_state.json", "VERSION")
     $switch = $false
     if ((Test-Path (Join-Path $Dest "overlay.py")) -and -not (Test-Path (Join-Path $src "overlay.py"))) {
         Write-Host ""
