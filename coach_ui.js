@@ -66,9 +66,10 @@
     upd.style.color = TM.error && !TM.running ? '#ffc24d' : '';
   }
   function teamLoad() { return api('GET', '/api/team').then(j => { TM = j && 'on' in j ? j : null; teamRender(); render(); }).catch(() => {}); }
-  function teamStart() { if (!TM || TM.running) return; TM.running = true; TM.step = 'Starting'; teamRender(); render(); api('POST', '/api/team').then(teamLoad).catch(teamLoad); }
+  let TACC = '';
+  function teamStart(account) { if (!TM || TM.running) return; TM.running = true; TM.step = 'Starting'; teamRender(); render(); api('POST', '/api/team', account ? {account} : undefined).then(teamLoad).catch(teamLoad); }
   upd.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (TM && TM.error && !TM.running && pop.hidden) { open(); return; } teamStart(); });
-  const teamHtml = () => !(TM && TM.on) ? '' : `<h4>Update</h4><div class="row"><button type="button" data-a="team">${TM.running ? 'Updating…' : TM.error ? 'Try again' : 'Update now'}</button></div><div class="${TM.error && !TM.running ? 'warn' : 'dim'}">${esc(teamText())}</div>`;
+  const teamHtml = () => !(TM && TM.on) ? '' : `<h4>Update</h4><div class="row"><button type="button" data-a="team">${TM.running ? 'Updating…' : TM.error ? 'Try again' : 'Update now'}</button></div><div class="${TM.error && !TM.running ? 'warn' : 'dim'}">${esc(teamText())}</div>${TM.auth && !TM.running ? `<div style="margin-top:12px"><span class="k">GitHub user name that was invited</span><div class="row"><input type="text" id="teamAcc" autocomplete="off" spellcheck="false" value="${esc(TACC || TM.account || '')}" style="all:revert;box-sizing:border-box;flex:1;min-width:0;background:#1a1d22;color:#f2f4f7;border:0;padding:8px 10px;font:15px Inter,system-ui,sans-serif"><button type="button" data-a="teamacc">Sign in</button></div></div>` : ''}`;
   function updating(boot) {   // the coach restarts with the new version: wait for the new one, then reload
     if (UPD) return; UPD = true; clearInterval(timer); pop.hidden = true;
     setup.className = 'full'; setup.hidden = false;
@@ -193,6 +194,7 @@
     const [col, txt] = status(), on = OV && OV.enabled;
     btn.querySelector('i').style.background = on && LV && LV.state && LV.state.connected ? '#2fd27c' : needSetup() ? '#ffc24d' : on ? '#3d9bff' : '#5b6474';
     if (pop.hidden) return;
+    if (document.activeElement && document.activeElement.id === 'teamAcc') return;   // typing: the menu is drawn again every second
     const rt = (OV && OV.runtime) || {}, s = LV && LV.state, goal = s && s.goal;
     let h = `<button class="x" type="button" data-a="close" title="Close">×</button><h4>Status</h4><div class="stat"><i style="background:${col}"></i><span>${esc(txt)}</span></div>`;
     h += `<div class="dim" style="margin-top:6px">Pit Notes is running in the background. To stop it, use Quit coach at the bottom of this menu.</div>`;
@@ -243,6 +245,7 @@
     if (a === 'log') { window.open('/api/log', '_blank'); return; }
     if (a === 'copylog') return copyLog();
     if (a === 'team') return teamStart();
+    if (a === 'teamacc') { const v = (pop.querySelector('#teamAcc') || {}).value || ''; if (v.trim()) teamStart(v.trim()); return; }
     if (a === 'quit') { quitAsk = true; quitMsg = ''; return render(); }
     if (a === 'quitno') { quitAsk = false; return render(); }
     if (a === 'quityes') return quitCoach();
@@ -261,6 +264,7 @@
     if (t.dataset.n) { const [dx, dy] = t.dataset.n.split(',').map(Number); return post({action: 'nudge', dx, dy}); }
   });
   pop.addEventListener('change', e => { const a = e.target.dataset.a; if (a === 'scale' || a === 'opacity') post({[a]: +e.target.value / 100}); });
+  pop.addEventListener('input', e => { if (e.target.id === 'teamAcc') TACC = e.target.value; });   // kept when the menu is drawn again
   pop.addEventListener('input', e => { const a = e.target.dataset.a; if (a === 'scale' || a === 'opacity') e.target.nextElementSibling.textContent = e.target.value + '%'; });
   document.addEventListener('keydown', e => {   // "Change…": the next key combination becomes the toggle key
     if (!capture) return;

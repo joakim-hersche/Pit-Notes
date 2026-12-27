@@ -565,7 +565,7 @@ def team_info() -> dict:
     if not TEAM or not TEAM.repo_url():
         return {"on": False}
     s = TEAM.state()
-    return {"on": True, **SYNC, **{k: s.get(k) for k in ("updated", "error", "sent", "received", "version", "app")}}
+    return {"on": True, **SYNC, **{k: s.get(k) for k in ("updated", "error", "sent", "received", "version", "app", "auth", "account")}}
 
 
 TEAM_POLL_S = 600.0          # how often a teammate's new sessions are looked for while iRacing is closed
@@ -836,6 +836,13 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/team":                          # the Update button
             if not team_info()["on"]:
                 return self._json({"ok": False, "error": "no team repository on this PC"}, 404)
+            try:                                           # optional {"account": <GitHub user name>}: sign in with another account
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                if body.get("account"):
+                    TEAM.set_account(str(body["account"]))
+            except (ValueError, AttributeError, TEAM.TeamError) as e:
+                TEAM.set_state(error=str(e), auth=True)
+                return self._json({"ok": False, "error": str(e)}, 400)
             return self._json({"ok": start_team_sync(self.server.server_address[1])})
         if u.path == "/api/quit":                          # Coach menu -> Quit coach: same as the tray's "Quit coach"
             self._json({"ok": True})

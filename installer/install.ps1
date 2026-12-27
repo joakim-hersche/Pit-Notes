@@ -9,7 +9,7 @@
 # Every line the user sees is written for people who have never opened a terminal: say what happens, how long it takes,
 # and for every failure what to do next.
 param(
-    [string]$Dest = (Join-Path $env:LOCALAPPDATA "iRacingCoach"),
+    [string]$Dest = "",       # empty: the copy that is already on this PC (Find-Install), else %LOCALAPPDATA%\iRacingCoach
     [string]$Name = "",       # optional, for unattended installs: written to my_name.txt (otherwise the dashboard asks)
     [switch]$Unattended,      # no questions, no shortcuts, no app.ini change, no start (used for testing)
     [switch]$NoShortcuts,
@@ -19,7 +19,8 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $src = Join-Path $PSScriptRoot "app"
-$stepCount = 5
+$team = Test-Path (Join-Path $src "team.json")     # the team version: also needs Git and access to the private repository
+$stepCount = if ($team) { 6 } else { 5 }
 # what the user starts again after a failure, used in every "what to do" line
 $again = if ($Web) { "the install line" } else { "Setup.exe" }
 $RunAgain = if ($Web) { "Paste the install line again." } else { "Run Setup.exe again." }
@@ -72,10 +73,44 @@ function Set-TelemetryIni([string]$ini, [string]$recordFile) {
     return $true
 }
 
+# ---- copies of Pit Notes that are already on this PC, the one in use first: running, then the shortcuts, then the usual folder.
+# Without this an install in another folder was missed: two copies, two sets of goals, and both want the same port.
+function Find-Install([string[]]$lnkDirs, [string]$usual, [string[]]$running) {
+    $c = @($running)
+    $ws = New-Object -ComObject WScript.Shell
+    foreach ($d in $lnkDirs) {
+        foreach ($n in "Pit Notes.lnk", "iRacing Coach.lnk") {
+            $l = Join-Path $d $n
+            if (Test-Path -LiteralPath $l) { $t = $ws.CreateShortcut($l).TargetPath; if ($t) { $c += Split-Path $t -Parent } }
+        }
+    }
+    $c += $usual
+    $seen = @{}
+    foreach ($p in $c) {
+        if (-not $p) { continue }
+        $k = $p.TrimEnd('\').ToLower()
+        # a real install has its own Python; the project folder (devtools\src) is never updated by Setup
+        if (-not $seen[$k] -and (Test-Path -LiteralPath (Join-Path $p "ibt_coach.py")) -and (Test-Path -LiteralPath (Join-Path $p ".venv")) -and -not (Test-Path -LiteralPath (Join-Path $p "devtools\src"))) {
+            $seen[$k] = $true; $p.TrimEnd('\')
+        }
+    }
+}
+# folders of the running copies, from their command lines:  "...pythonw.exe" "C:\...\ibt_coach.py"
+function Get-CoachFolder([string]$cmd) { if ($cmd -match '([A-Za-z]:\\[^":]*?)\\ibt_coach\.py') { $Matches[1] } }
+
 # the part below only runs when this file is run (not when a test loads the functions above)
 if ($env:PITNOTES_SETUP_FUNCTIONS_ONLY) { return }
 
 try {
+    $others = @()
+    if (-not $Dest) {
+        $run = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' or Name='pythonw.exe'" -ErrorAction SilentlyContinue | ForEach-Object { Get-CoachFolder $_.CommandLine })
+        $progs0 = [Environment]::GetFolderPath("Programs")
+        $usual = Join-Path $env:LOCALAPPDATA "iRacingCoach"
+        $have = @(Find-Install @([Environment]::GetFolderPath("Desktop"), (Join-Path $progs0 "Pit Notes"), $progs0) $usual $run)
+        $Dest = if ($have.Count) { $have[0] } else { $usual }
+        $others = @($have | Select-Object -Skip 1)
+    }
     Write-Host "Pit Notes - Setup" -ForegroundColor Green
     Write-Host "This installs Pit Notes for your Windows account only. It does not need administrator rights."
     Write-Host "It takes about 5 minutes and needs an internet connection. Folder: $Dest"
@@ -85,14 +120,35 @@ try {
         Fail "Setup cannot find its files (the 'app' folder next to it)." "You probably started Setup.exe from inside the zip file. Close this window, right-click the zip, choose Extract All..., and start Setup.exe from the new folder."
     }
 
+    if (Test-Path (Join-Path $Dest "ibt_coach.py")) { Write-Host "Pit Notes is already on this PC. Setup updates that copy; your goals, settings and reports stay." }
+    if ($others.Count) {
+        Write-Host "There is also an older copy in: $($others -join ', ')" -ForegroundColor Yellow
+        Write-Host "Setup leaves it alone. Once the updated one works, you can delete that folder." -ForegroundColor Yellow
+    }
+    # the public version over the full one: never by accident (overlays and the Update button go), but on request.
+    # The parts the public version does not have are removed then: left behind, they would run with newer files around them.
+    $extra = @("overlay.py", "planner.py", "race_planner.html", "others.py", "results.py", "teamsync.py", "team.json", "team_state.json", "VERSION")
+    $switch = $false
+    if ((Test-Path (Join-Path $Dest "overlay.py")) -and -not (Test-Path (Join-Path $src "overlay.py"))) {
+        Write-Host ""
+        Write-Host "This PC has the team version of Pit Notes. This is the public version: it has no overlays in the car, no race planner and no shared laps." -ForegroundColor Yellow
+        Write-Host "Your sessions, goals and settings stay either way."
+        $a = if ($Unattended) { "" } else { Read-Host "Type public and press Enter to switch to the public version, or just press Enter to change nothing" }
+        if ($a.Trim() -ne "public") {
+            Write-Host "Nothing was changed. To update the team version, click Update in Pit Notes, or run Setup.exe from your teammate's zip." -ForegroundColor Yellow
+            exit 0
+        }
+        $switch = $true
+    }
+
     # A running coach locks files: ask it to quit (same as "Quit coach" in its menu), else ask the user.
     function Get-Coach {
         Get-CimInstance Win32_Process -Filter "Name='python.exe' or Name='pythonw.exe'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandLine -like "*ibt_coach.py*" -and $_.CommandLine -like "*$Dest*" }
+            Where-Object { $_.CommandLine -like "*ibt_coach.py*" -and (-not $Unattended -or $_.CommandLine -like "*$Dest*") }   # any copy: they share one port
     }
     if (Get-Coach) {
         Write-Host ""
-        Write-Host "Pit Notes is running from an earlier install. Stopping it so it can be updated ..."
+        Write-Host "Pit Notes is running. Stopping it so it can be updated ..."
         try { Invoke-RestMethod -Method Post -Uri "http://localhost:8765/api/quit" -TimeoutSec 5 | Out-Null } catch { }   # old versions have no /api/quit
         for ($i = 0; $i -lt 40 -and (Get-Coach); $i++) { Start-Sleep -Milliseconds 500 }
         if (Get-Coach) {
@@ -111,6 +167,8 @@ try {
         if ($keep -contains $_.Name -and (Test-Path $target)) { return }   # keep his own settings on updates
         Copy-Item $_.FullName $target -Recurse -Force
     }
+    if (-not (Test-Path (Join-Path $src "VERSION"))) { Remove-Item (Join-Path $Dest "VERSION") -Force -ErrorAction SilentlyContinue }   # else Update would think these files are the published ones
+    if ($switch) { foreach ($n in $extra) { Remove-Item (Join-Path $Dest $n) -Force -ErrorAction SilentlyContinue } }
     Remove-Item (Join-Path $Dest "iRacing Coach.exe") -Force -ErrorAction SilentlyContinue   # the program before the rename to Pit Notes
     Say "Done. Your goals, settings and reports from an earlier install (if any) were not touched."
 
@@ -239,6 +297,47 @@ try {
     } else {
         Step 5 "Skipped (unattended run or -NoShortcuts): no shortcuts created"
     }
+    # ---------------------------------------------------------------- team version: Git + access to the private repository
+    $teamNote = $null
+    if ($team -and $Unattended) { Step 6 "Skipped (unattended run): no connection check" }
+    elseif ($team) {
+        Step 6 "Connecting to the team repository (1-3 minutes the first time)"
+        Say "Pit Notes shares laps with your teammate, and gets its updates, through a private GitHub page. That needs a program called Git."
+        $sync = Join-Path $Dest "teamsync.py"
+        & $py $sync --has-git | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            $a = Read-Host "  Git is not on this PC. Press Enter to install it now (free, from git-scm.com, open-source license), or type n to skip"
+            if ($a -notmatch "^[nN]") {
+                if (Get-Command winget -ErrorAction SilentlyContinue) {
+                    Say "Installing Git. Windows may ask for permission; choose Yes. This can take a few minutes ..."
+                    & winget install --id Git.Git -e --source winget --silent --accept-source-agreements --accept-package-agreements | Out-Null
+                }
+                & $py $sync --has-git | Out-Null
+                if ($LASTEXITCODE -ne 0) {
+                    Say "Please install it by hand: the download page opens now. Run the file, keep all answers as they are, then come back here."
+                    Start-Process "https://git-scm.com/download/win"
+                    Read-Host "  Press Enter here when Git is installed" | Out-Null
+                }
+            }
+        }
+        & $py $sync --has-git | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            $teamNote = "NOT connected: Git is missing. Install it from git-scm.com (all default answers), then click Update in Pit Notes."
+        } else {
+            Say "Checking the connection. If a GitHub sign-in window opens, sign in with the account that was invited."
+            $res = (& $py $sync --check | Select-Object -Last 1)
+            while ($LASTEXITCODE -eq 2) {      # 2 = GitHub answered, but this account has no access
+                Write-Host "  $($res -replace '^ERROR ', '')" -ForegroundColor Yellow
+                $u = (Read-Host "  Type the GitHub user name that was invited and press Enter, or just press Enter to skip").Trim()
+                if (-not $u) { break }
+                $res = (& $py $sync --check --account $u | Select-Object -Last 1)
+            }
+            if ($LASTEXITCODE -eq 0) { $teamNote = "connected. Click Update in Pit Notes once; after that laps are shared by themselves."; Say "Done. The connection works." }
+            else { $teamNote = "NOT connected ($($res -replace '^ERROR ', '')) Click Update in Pit Notes to try again." }
+        }
+        if ($teamNote -like "NOT*") { Write-Host "  Team repository: $teamNote" -ForegroundColor Yellow; Say "Pit Notes itself works without it." }
+    }
+
     # Uninstall.cmd: the same uninstaller for people who open the folder by hand (the Start menu entry is the normal way).
     # It does not run Uninstall.ps1 from inside the folder: cmd first moves to the temp folder, because a folder that is the
     # current folder of a running program can not be deleted.
@@ -252,6 +351,7 @@ try {
     Write-Host "  - Put Pit Notes in $Dest, with its own copy of Python that nothing else uses."
     Write-Host "  - iRacing: $iniNote"
     if (-not $Unattended -and -not $NoShortcuts) { Write-Host "  - Shortcuts: desktop icon 'Pit Notes'; Start menu folder 'Pit Notes' (Pit Notes, Pit Notes (console), Uninstall Pit Notes)." }
+    if ($teamNote) { Write-Host "  - Team repository: $teamNote" }
     Write-Host "Nothing from your telemetry was sent anywhere. Setup only downloaded Python and packages (github.com, pypi.org)."
     Write-Host ""
     Write-Host "Next: start Pit Notes from the desktop icon. The first time, it opens a page that asks for your iRacing name."

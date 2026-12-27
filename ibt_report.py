@@ -1056,7 +1056,7 @@ __TABS__
 <p><b>Recording is off.</b> Open the first folder below and look for files ending in .ibt with today's date. None there? Close iRacing completely, run Setup.exe again (it turns recording on), start iRacing and drive again. You can also press Alt+L in iRacing to record by hand.</p>
 <p><b>Your files are somewhere else.</b> Pit Notes looks in these folders:</p>
 <p class=dim style="margin-left:14px">__FOLDER__</p>
-<p>If your .ibt files are in another folder, copy them into the first folder above. They show up within a minute.</p>
+<p>If your .ibt files are in another folder, click Coach (top right), then "What to do next", and paste the path of that folder.</p>
 <h2>Pit Notes is running</h2>
 <p class=dim id=run>Checking ...</p>
 </div>
