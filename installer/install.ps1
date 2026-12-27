@@ -105,7 +105,7 @@ try {
     # ---------------------------------------------------------------- app files
     Step 1 "Copying Pit Notes into its own folder (a few seconds)"
     New-Item -ItemType Directory -Force $Dest | Out-Null
-    $keep = @("goals.json", "goal_log.jsonl", "coach_settings.json", "race_plan.json", "my_name.txt")
+    $keep = @("goals.json", "goal_log.jsonl", "coach_settings.json", "race_plan.json", "my_name.txt", "telemetry_folder.txt")
     Get-ChildItem $src -Force | ForEach-Object {
         $target = Join-Path $Dest $_.Name
         if ($keep -contains $_.Name -and (Test-Path $target)) { return }   # keep his own settings on updates
@@ -166,6 +166,11 @@ try {
     # ---------------------------------------------------------------- telemetry on
     $iniChanged = $false; $iniNote = "Not changed."
     $irDocs = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "iRacing"
+    try {   # the folder iRacing really uses: Documents may have been moved (OneDrive, other drive)
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        $r = (& $py (Join-Path $Dest "telfolders.py") --iracing 2>$null | Select-Object -First 1)
+        if ($r) { $irDocs = $r.Trim() }
+    } catch { }
     $ini = Join-Path $irDocs "app.ini"
     if (-not $Unattended) {
         Step 4 "Turning on telemetry recording in iRacing (a few seconds)"
@@ -181,9 +186,17 @@ try {
             }
             Start-Sleep -Seconds 3
         }
-        New-Item -ItemType Directory -Force (Join-Path $irDocs "telemetry") | Out-Null
-        $iniChanged = Set-TelemetryIni $ini (Join-Path $Dest "app_ini_changes.json")
-        if ($iniChanged) {
+        $iniError = $null
+        try {
+            New-Item -ItemType Directory -Force (Join-Path $irDocs "telemetry") | Out-Null
+            $iniChanged = Set-TelemetryIni $ini (Join-Path $Dest "app_ini_changes.json")
+        } catch { $iniError = $_.Exception.Message }   # e.g. Windows' ransomware protection blocks Documents: Pit Notes itself still works
+        if ($iniError) {
+            Write-Host "  Windows did not let Setup change iRacing's settings ($iniError)." -ForegroundColor Yellow
+            Write-Host "  Pit Notes is installed anyway. What to do: in iRacing, press Alt+L when you are in the car. That records your drive." -ForegroundColor Yellow
+            Say "To make it permanent: open $ini in Notepad, set irsdkEnableDisk=1 and irsdkAutoLogDisk=1, and save (iRacing closed)."
+            $iniNote = "NOT changed: Windows blocked it. Press Alt+L in the car to record, or see step 4 above."
+        } elseif ($iniChanged) {
             Say "Done. Telemetry recording is on. Every time you get in the car, iRacing now saves a file in:"
             Say "  $irDocs\telemetry"
             if (Test-Path "$ini.bak-coach") { Say "A copy of your old iRacing settings file was saved next to it as app.ini.bak-coach, just in case." }

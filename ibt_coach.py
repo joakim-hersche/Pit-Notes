@@ -44,10 +44,15 @@ import corners as corner_mod
 import features as FT
 import ibt_report as R
 import live as LV
+import telfolders
 
 PL = None                 # the race planner (planner.py + race_planner.html): not in every copy; without it /race and its /api paths do not exist
 if FT.has("planner"):
     import planner as PL
+
+TEAM = None               # the Update button (teamsync.py + team.json): not in every copy
+if FT.has("team"):
+    import teamsync as TEAM
 
 # ============================================================================= settings
 PORT = 8765
@@ -294,6 +299,7 @@ def watch(inputs: list[str], out: Path) -> None:
             names = [f.name for f in ready]
             log("You got out of the car: reading " + ", ".join(names))
             build(inputs, out, "new stint", names)
+            start_team_sync(0, auto=True)
 
 
 # ----------------------------------------------------------------------------- goals
@@ -488,37 +494,14 @@ def clean_overlay(body: dict, fuel: bool = False) -> dict:
 
 
 # ----------------------------------------------------------------------------- name, telemetry folders, quit
-def _documents_dir() -> Path | None:
-    """The real Documents folder (Windows 'known folder': follows OneDrive and moved Documents), None elsewhere."""
-    if not sys.platform.startswith("win"):
-        return None
-    try:
-        import ctypes
-        from ctypes import wintypes
-
-        class GUID(ctypes.Structure):
-            _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
-        guid = GUID.from_buffer_copy(uuid.UUID("FDD39AD0-238F-46AF-ADB4-6C85480369C7").bytes_le)   # FOLDERID_Documents
-        ptr = ctypes.c_wchar_p()
-        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(ptr)) != 0:
-            return None
-        path = ptr.value
-        ctypes.windll.ole32.CoTaskMemFree(ptr)
-        return Path(path) if path else None
-    except Exception:                                # optional lookup: the folders from ibt_report.py stay as they are
-        return None
-
-
-def telemetry_folders() -> list[Path]:
-    """TELEMETRY_FOLDERS of ibt_report.py plus iRacing/telemetry in the real Documents folder (where iRacing and Setup
-    put the files even if Documents was moved), when that is a different folder."""
-    folders = list(R.TELEMETRY_FOLDERS)
-    doc = _documents_dir()
-    if doc:
-        extra = doc / "iRacing" / "telemetry"
-        if extra.is_dir() and all(extra.resolve() != f.resolve() for f in folders):
-            folders.append(extra)
-    return folders
+def add_telemetry_folder(text: str) -> str:
+    """The folder typed in the first-run box: remember it and watch it right away (watch() reads INPUTS every time)."""
+    p = str(telfolders.add_own(text))
+    if p not in INPUTS:
+        INPUTS.append(p)
+    _TEL_CACHE["v"] = None
+    log(f"Telemetry folder added: {p}")
+    return p
 
 
 _TEL_CACHE: dict = {"t": 0.0, "v": None}
@@ -529,7 +512,7 @@ def telemetry_status() -> dict:
     if _TEL_CACHE["v"] is not None and time.time() - _TEL_CACHE["t"] < 20:
         return _TEL_CACHE["v"]
     rows = []
-    for p in [Path(x) for x in INPUTS] or telemetry_folders():
+    for p in [Path(x) for x in INPUTS] or list(R.TELEMETRY_FOLDERS):
         n = sum(1 for _ in p.rglob("*.ibt")) if p.is_dir() else (1 if p.suffix.lower() == ".ibt" and p.is_file() else 0)
         rows.append({"path": str(p), "exists": p.exists(), "files": n})
     v = {"folders": rows, "files": sum(r["files"] for r in rows)}
@@ -572,6 +555,82 @@ def save_my_name(name: str) -> str:
     return name
 
 
+BOOT = f"{time.time():.3f}"      # tells a waiting page that a NEW coach answers (after an update)
+SYNC = {"running": False, "step": ""}
+SYNC_LOCK = threading.Lock()
+
+
+def team_info() -> dict:
+    """State of the Update button: set up here?, running step, result of the last update."""
+    if not TEAM or not TEAM.repo_url():
+        return {"on": False}
+    s = TEAM.state()
+    return {"on": True, **SYNC, **{k: s.get(k) for k in ("updated", "error", "sent", "received", "version", "app")}}
+
+
+TEAM_POLL_S = 600.0          # how often a teammate's new sessions are looked for while iRacing is closed
+
+
+def team_auto() -> None:
+    """Share by itself: after each of my sessions (build() calls start_team_sync) and every TEAM_POLL_S.  Only once the button
+    has worked (signed in), never with a window, and never replacing the app: that restarts the coach, so it stays a click."""
+    while not QUIT.wait(TEAM_POLL_S):
+        if not TEAM.iracing_running():
+            start_team_sync(0, auto=True)
+
+
+def start_team_sync(port: int, auto: bool = False) -> bool:
+    if auto and not (TEAM and TEAM.repo_url() and TEAM.state().get("updated")):
+        return False
+    with SYNC_LOCK:
+        if SYNC["running"] or QUIT.is_set():
+            return False
+        SYNC.update(running=True, step="Starting")
+    threading.Thread(target=_team_sync, args=(port, auto), daemon=True).start()
+    return True
+
+
+def _team_sync(port: int, auto: bool = False) -> None:
+    """Update button.  The work runs in its own process (current code, and git may wait for a sign-in); no build at the same
+    time (LOCK).  A new app version is put in place by a helper process after this one has ended, which starts the coach again."""
+    import subprocess
+    res = {}
+    if STATE["building"]:                            # LOCK below waits for it: say so, after an app update that takes minutes
+        SYNC["step"] = "Waiting: your sessions are being read first (a few minutes after an app update)"
+        broadcast({"type": "team"})
+    try:
+        with LOCK:
+            p = subprocess.Popen([_python_exe(), "-u", str(R.SCRIPT_DIR / "teamsync.py"), "--sync", "--out", str(OUT), *(["--auto"] if auto else [])], cwd=str(R.SCRIPT_DIR),
+                                 env=dict(os.environ, PYTHONIOENCODING="utf-8"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                 encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            for line in p.stdout:
+                kind, _, rest = line.rstrip().partition(" ")
+                if kind == "STEP":
+                    SYNC["step"] = rest
+                    broadcast({"type": "team"})
+                elif kind == "RESULT":
+                    res = json.loads(rest)
+                log("update: " + line.rstrip())
+            if p.wait() and not auto and not TEAM.state().get("error"):
+                TEAM.set_state(error="The update failed. Show log has the details.")
+        if res.get("app") and not auto and res.get("iracing"):
+            TEAM.set_state(error="Laps are up to date. A new app version is ready: close iRacing and press Update again.")
+        elif res.get("app") and not auto:
+            SYNC["step"] = "Installing the new version"
+            TEAM.start_detached([_python_exe(), str(R.SCRIPT_DIR / "teamsync.py"), "--apply", "--pid", str(os.getpid()), "--port", str(port)])
+            broadcast({"type": "updating", "boot": BOOT})
+            request_quit("update")
+            return
+        if res.get("received"):
+            build(INPUTS, OUT, "team laps")
+    except Exception as e:
+        if not auto:
+            TEAM.set_state(error=f"The update failed: {e}")
+        log(f"! update failed: {e}")
+    SYNC.update(running=False, step="")
+    broadcast({"type": "team"})
+
+
 def request_quit(reason: str) -> None:
     """Stop the coach cleanly: tell the open pages, let a running build finish writing, then leave the main loop (Qt's
     event loop when the overlay runs, else the wait in main()).  Used by the workbook's "Quit coach" and the tray menu."""
@@ -579,7 +638,8 @@ def request_quit(reason: str) -> None:
         return
     QUIT.set()
     log(f"Quitting ({reason}) ...")
-    broadcast({"type": "quit"})
+    if reason != "update":                           # an update restarts the coach: the pages wait for it
+        broadcast({"type": "quit"})
     threading.Thread(target=_finish_quit, daemon=True).start()
 
 
@@ -717,6 +777,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             return self.wfile.write(body)
+        if u.path == "/api/team":
+            return self._json(team_info())
         if u.path == "/api/setup":                         # first-run state: name, driver names, telemetry folder check
             return self._json(setup_info())
         if u.path == "/api/log":                           # the last lines of coach.log as plain text (Coach menu: Show log / Copy log)
@@ -724,7 +786,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"error": "forbidden"}, 403)
             return self._text(log_tail(OUT))
         if u.path == "/api/ping":
-            return self._json({"ok": True, "coach": 1, "features": FT.available(), **{k: STATE[k] for k in ("version", "built_at", "building", "last")}})
+            return self._json({"ok": True, "coach": 1, "boot": BOOT, "features": FT.available(), **{k: STATE[k] for k in ("version", "built_at", "building", "last")}})
         if u.path == "/api/goals":
             with GLOCK:
                 return self._json({"goals": load_goals()})
@@ -771,10 +833,21 @@ class Handler(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if not self._local_only():
             return self._json({"error": "forbidden"}, 403)
+        if u.path == "/api/team":                          # the Update button
+            if not team_info()["on"]:
+                return self._json({"ok": False, "error": "no team repository on this PC"}, 404)
+            return self._json({"ok": start_team_sync(self.server.server_address[1])})
         if u.path == "/api/quit":                          # Coach menu -> Quit coach: same as the tray's "Quit coach"
             self._json({"ok": True})
             request_quit("workbook")
             return None
+        if u.path == "/api/telemetry":                     # "my files are somewhere else" (first-run box, Coach menu)
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                p = add_telemetry_folder(str(body.get("path", "")))
+            except (ValueError, TypeError, AttributeError, OSError) as e:
+                return self._json({"ok": False, "error": str(e)}, 400)
+            return self._json({"ok": True, "path": p, "telemetry": telemetry_status()})
         if u.path == "/api/me":                            # your iRacing name (first-run step, Coach menu)
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
@@ -893,8 +966,8 @@ def main(argv=None) -> int:
     ap.add_argument("--loop", action="store_true", help="replay in a loop")
     a = ap.parse_args(argv)
     OUT = a.out.resolve()
-    inputs = a.inputs or [str(p) for p in telemetry_folders()]
-    INPUTS[:] = inputs
+    INPUTS[:] = a.inputs or [str(p) for p in R.TELEMETRY_FOLDERS]
+    inputs = INPUTS                              # the same list: a folder added while running is picked up
     start_log(OUT)
     try:                                         # bind first: a second coach stops here instead of rebuilding for nothing
         srv = CoachServer(("127.0.0.1", a.port), Handler)   # localhost only: not reachable from other machines
@@ -923,6 +996,9 @@ def main(argv=None) -> int:
     if not a.no_watch:
         threading.Thread(target=watch, args=(inputs, OUT), daemon=True).start()
         log("Watching for new sessions in: " + ", ".join(inputs))
+        if TEAM:
+            start_team_sync(0, auto=True)
+            threading.Thread(target=team_auto, daemon=True).start()
     if not first_run:
         open_window()
     global OVERLAY_WHY

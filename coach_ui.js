@@ -6,7 +6,8 @@
   const q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const st = document.createElement('style');
   // same design language as the pages: race-car dash (dark, flat, small grey capital labels over the values, Bahnschrift)
-  st.textContent = `#coachBtn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}#coachBtn i{width:8px;height:8px;border-radius:50%;background:#5b6474;display:inline-block}
+  st.textContent = `#teamBtn{white-space:nowrap}#teamBtn[hidden]{display:none!important}nav:not(.top)>#teamBtn{order:99}
+#coachBtn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}#coachBtn i{width:8px;height:8px;border-radius:50%;background:#5b6474;display:inline-block}
 #coachPop,#coachPop *{box-sizing:border-box;border-radius:0}
 #coachPop{--lab:"Bahnschrift SemiCondensed","Bahnschrift","Arial Narrow",Inter,system-ui,sans-serif;--num:"Bahnschrift","DIN Alternate",Inter,system-ui,sans-serif;position:fixed;right:16px;top:58px;width:420px;max-width:calc(100vw - 24px);max-height:calc(100vh - 80px);overflow:auto;z-index:200;background:#0e1116;color:#f2f4f7;font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding:22px 26px 26px;font-variant-numeric:tabular-nums}
 #coachPop[hidden]{display:none}
@@ -46,6 +47,37 @@
   const nav = q('nav.top') || q('header nav') || q('nav');
   const btn = document.createElement('a'); btn.id = 'coachBtn'; btn.href = '#'; btn.title = 'Live coach settings'; btn.innerHTML = '<i></i>Coach';
   if (nav) nav.insertBefore(btn, nav.firstChild); else { btn.style.cssText = 'position:fixed;right:16px;top:12px;z-index:199;color:#e8eaef;font:13px Arial'; document.body.appendChild(btn); }
+  // "Update": app + team laps from the private team repository (teamsync.py); only shown when this PC has one
+  let TM = null, UPD = false;
+  const upd = document.createElement('a'); upd.id = 'teamBtn'; upd.href = '#'; upd.hidden = true;
+  if (nav) nav.insertBefore(upd, btn.nextSibling);
+  function teamText() {
+    if (!TM || !TM.on) return '';
+    if (TM.running) return TM.step || 'Updating';
+    if (TM.error) return TM.error;
+    if (!TM.updated) return 'Gets the newest app and your teammate\'s laps, and uploads yours. After the first time, laps are shared by themselves.';
+    const n = (k, w) => `${k} session${k === 1 ? '' : 's'} ${w}`, p = [TM.sent ? n(TM.sent, 'uploaded') : '', TM.received ? n(TM.received, 'received') : ''].filter(Boolean);
+    const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], u = TM.updated;   // '2026-12-26 23:48' -> 26.Dec 23:48
+    return `${TM.app ? 'A new version is ready. ' : ''}Last update ${u.slice(8, 10)}.${M[+u.slice(5, 7) - 1]} ${u.slice(11)}: ${p.length ? p.join(', ') : 'no new laps'}.`;
+  }
+  function teamRender() {
+    upd.hidden = !(TM && TM.on); if (upd.hidden) return;
+    upd.textContent = TM.running ? 'Updating…' : TM.error ? 'Update: see here' : TM.app ? 'Update ready' : 'Update'; upd.title = teamText();
+    upd.style.color = TM.error && !TM.running ? '#ffc24d' : '';
+  }
+  function teamLoad() { return api('GET', '/api/team').then(j => { TM = j && 'on' in j ? j : null; teamRender(); render(); }).catch(() => {}); }
+  function teamStart() { if (!TM || TM.running) return; TM.running = true; TM.step = 'Starting'; teamRender(); render(); api('POST', '/api/team').then(teamLoad).catch(teamLoad); }
+  upd.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (TM && TM.error && !TM.running && pop.hidden) { open(); return; } teamStart(); });
+  const teamHtml = () => !(TM && TM.on) ? '' : `<h4>Update</h4><div class="row"><button type="button" data-a="team">${TM.running ? 'Updating…' : TM.error ? 'Try again' : 'Update now'}</button></div><div class="${TM.error && !TM.running ? 'warn' : 'dim'}">${esc(teamText())}</div>`;
+  function updating(boot) {   // the coach restarts with the new version: wait for the new one, then reload
+    if (UPD) return; UPD = true; clearInterval(timer); pop.hidden = true;
+    setup.className = 'full'; setup.hidden = false;
+    setup.innerHTML = '<div class="card"><h4>Pit Notes</h4><div class="big">Installing the new version</div><p>This page comes back by itself in a moment. Your sessions, goals and settings stay as they are.</p></div>';
+    const t0 = Date.now(), iv = setInterval(() => {
+      fetch('/api/ping').then(r => r.json()).then(j => { if (j.boot && j.boot !== boot) { clearInterval(iv); location.reload(); } }).catch(() => {});
+      if (Date.now() - t0 > 300000) { clearInterval(iv); setup.innerHTML = '<div class="card"><h4>Pit Notes</h4><div class="big">This takes longer than expected</div><p>Start Pit Notes again from the desktop icon.</p></div>'; }
+    }, 1500);
+  }
   const pop = document.createElement('div'); pop.id = 'coachPop'; pop.hidden = true; document.body.appendChild(pop);
   let OV = null, LV = null, WHY = '', capture = false, timer = 0, TGT = 'coach';
   const FF = [['fuel_left', 'Fuel'], ['per_lap', 'Per lap'], ['laps_fuel', 'Laps of fuel'], ['laps_left', 'Laps to go'], ['end_lap', 'Finish on lap'], ['leader', 'Leader pace (timed races)'], ['fuel_finish', 'Fuel to finish'], ['fuel_add', 'Add at stop'],
@@ -85,7 +117,10 @@
       <p style="margin:0 0 2px"><b style="color:#f2f4f7">Recording is off.</b> Open the folder below and look for files ending in .ibt with today's date. None there? Close iRacing completely, run Setup.exe again (it turns recording on), start iRacing and drive again. You can also press Alt+L in iRacing to record by hand.</p>
       <p style="margin:0 0 2px"><b style="color:#f2f4f7">Your files are somewhere else.</b> Pit Notes looks in:</p>
       <p style="margin:0 0 6px"><b style="color:#f2f4f7;word-break:break-all">${(t.folders.length ? t.folders.map(f => esc(f.path) + (f.exists ? '' : ' (not found)')) : [esc(folder)]).join('<br>')}</b></p>
-      <p>If your .ibt files are in another folder, copy them into the first folder above. They show up within a minute.</p>
+      <p style="margin:0 0 6px">In another folder? Open it in Explorer, click the address bar, copy the path and paste it here:</p>
+      <input type="text" id="telPath" placeholder="for example D:\\iRacing\\telemetry" autocomplete="off" spellcheck="false" value="${esc(TELVAL)}">
+      ${TELMSG ? `<p class="${TELOK ? 'ok' : 'warn'}" style="margin:8px 0 0">${esc(TELMSG)}</p>` : ''}
+      <div class="acts" style="margin:10px 0 16px"><button type="button" data-s="tel">Use this folder</button></div>
       <p class="dim">Pit Notes keeps running in the background after you close this box. To stop it: Coach (top right), then Quit coach.</p></div>`;
     h += `<div class="acts">${SUNAME ? '<button type="button" data-s="save">Save</button>' : ''}<button type="button" data-s="later">${SUNAME ? 'Later' : 'Close'}</button></div></div>`;
     setup.innerHTML = h; setup.hidden = false;
@@ -101,15 +136,26 @@
       else { SUMSG = j.error || 'Could not save. Is the coach an old version?'; renderSetup(); }
     }).catch(() => { SUMSG = 'The coach did not answer.'; renderSetup(); });
   }
+  let TELVAL = '', TELMSG = '', TELOK = false;
+  function saveTel() {
+    TELVAL = (setup.querySelector('#telPath') || {}).value || ''; if (!TELVAL.trim()) return;
+    api('POST', '/api/telemetry', {path: TELVAL}).then(j => {
+      TELOK = !!j.ok; if (j.telemetry && SU) SU.telemetry = j.telemetry;
+      if (j.ok && tel().files) { SUOPEN = false; TELMSG = ''; renderSetup(); render(); return; }   // found: the sessions are being read now
+      TELMSG = j.ok ? 'Saved. There is no .ibt file in it yet; Pit Notes keeps watching it.' : j.error || 'Could not save.'; renderSetup();
+    }).catch(() => { TELOK = false; TELMSG = 'Pit Notes did not answer.'; renderSetup(); });
+  }
   setup.addEventListener('click', e => {
     const t = e.target.closest('[data-pick],[data-s]'); if (!t) return;
     if (t.dataset.pick) { SUVAL = t.dataset.pick; setup.querySelector('input').value = SUVAL; setup.querySelectorAll('.pick').forEach(b => b.classList.toggle('on', b === t)); return; }
     if (t.dataset.s === 'save') return saveName();
+    if (t.dataset.s === 'tel') return saveTel();
     try { sessionStorage.setItem('coachSetupSkip', '1'); } catch (x) {}
     SUOPEN = false; renderSetup(); render();
   });
+  setup.addEventListener('input', e => { if (e.target.id === 'telPath') TELVAL = e.target.value; });   // kept when the box is drawn again
   setup.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); saveName(); }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.id === 'telPath' ? saveTel() : saveName(); }
     else if (e.key === 'Escape') { SUOPEN = false; renderSetup(); }
   });
   function stopped() {   // the coach is gone (Quit coach here, in the tray or in another window): say so and how to start it again
@@ -128,7 +174,7 @@
     }).catch(() => {});
     function fallback(t, done) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (x) {} a.remove(); }
   }
-  const helpHtml = () => `<h4>Help</h4>
+  const helpHtml = () => `${teamHtml()}<h4>Help</h4>
       <div class="row"><button type="button" data-a="log">Show log</button><button type="button" data-a="copylog">${copied ? 'Copied' : 'Copy log'}</button><span class="dim">for bug reports</span></div>
       <div class="row">${quitAsk ? '<span>Stop the coach?</span><button type="button" data-a="quityes">Yes, quit</button><button type="button" data-a="quitno">Cancel</button>' : '<button type="button" data-a="quit">Quit coach</button><span class="dim">stops live coaching' + (feat('overlay') ? ' and the overlays' : '') + '</span>'}</div>
       ${quitMsg ? `<div class="warn">${esc(quitMsg)}</div>` : ''}`;
@@ -196,6 +242,7 @@
     if (a === 'tel') { pop.hidden = true; return openSetup(false); }
     if (a === 'log') { window.open('/api/log', '_blank'); return; }
     if (a === 'copylog') return copyLog();
+    if (a === 'team') return teamStart();
     if (a === 'quit') { quitAsk = true; quitMsg = ''; return render(); }
     if (a === 'quitno') { quitAsk = false; return render(); }
     if (a === 'quityes') return quitCoach();
@@ -232,11 +279,14 @@
     es.addEventListener('message', m => { let ev = {}; try { ev = JSON.parse(m.data); } catch (x) { return; }
       if (ev.type === 'hello') ver = ev.version;
       if (ev.type === 'quit') stopped();
+      if (ev.type === 'updating') updating(ev.boot);
+      if (ev.type === 'team') teamLoad();
       if (ev.type === 'rebuilt') loadSetup();
       if (ev.type === 'rebuilt' && window.COACH_AUTORELOAD && ver != null && ev.version !== ver) location.reload();
       if (ev.type === 'overlay' || /^live_/.test(ev.type)) { clearTimeout(deb); deb = setTimeout(refresh, 150); } });
   } catch (x) {}
   window.coachUI = {open, refresh};
+  teamLoad();
   refresh();
   loadSetup().then(() => { if (needSetup() && !skipped()) openSetup(!SU.name); });   // first run: ask for the name / explain missing telemetry
 })();

@@ -39,6 +39,7 @@ import bests  # noqa: E402
 import pages  # noqa: E402
 import cartrack  # noqa: E402
 import features  # noqa: E402
+import telfolders  # noqa: E402
 if features.has("results"):          # race results recorded live: not in the public release, then no Result column
     import results as RESULTS  # noqa: E402
 else:
@@ -58,21 +59,7 @@ except ImportError:  # pragma: no cover
 SCRIPT_DIR = Path(__file__).resolve().parent
 
 
-def _default_telemetry_folders() -> list:
-    """iRacing's telemetry folder lives in Documents, which Windows often redirects to OneDrive.
-    Every variant that exists on this machine is searched (recursively for *.ibt)."""
-    home = Path.home()
-    tail = Path("iRacing") / "telemetry"
-    candidates = [
-        home / "Documents" / tail,
-        home / "OneDrive" / "Documents" / tail,
-        *sorted(home.glob("OneDrive - */Documents/iRacing/telemetry")),   # work/school OneDrive
-    ]
-    found = [c for c in candidates if c.is_dir()]
-    return found or [candidates[0]]
-
-
-TELEMETRY_FOLDERS = _default_telemetry_folders() + [
+TELEMETRY_FOLDERS = telfolders.find() + [
     # Path(r"D:\Sim\Friend telemetry"),     # e.g. a friend's files
 ]
 OUTPUT_DIR = SCRIPT_DIR / "reports"        # HTML reports + lap library
@@ -555,6 +542,7 @@ def session_meta(f: IBT, session_num: int) -> dict:
         "car": car,
         "car_class": car_class(me.get("CarClassShortName"), car),
         "driver": driver,
+        "driver_uid": di.get("DriverUserID") or None,
         "team": team_best(f, session_num) if wi.get("TeamRacing") else None,
         "session_type": stype or f"Session {session_num}",
         "event_type": wi.get("EventType") or "",
@@ -968,7 +956,8 @@ def event_ids(sessions: list[dict]) -> dict:
     ev: dict = {}
     quals = [m for m in sessions if str(m.get("session_type", "")).lower() in QUALI_TYPES]
     for r in (m for m in sessions if "race" in str(m.get("session_type", "")).lower()):
-        same = [q for q in quals if q.get("subsession_id") and q.get("subsession_id") == r.get("subsession_id")]
+        same = [q for q in quals if q.get("subsession_id") and q.get("subsession_id") == r.get("subsession_id")
+                and (r.get("team") or q.get("driver") == r.get("driver"))]   # two drivers of the team can be rivals in one race
         if not same:
             same = [q for q in quals if (q.get("track_id"), q.get("car"), q.get("driver")) == (r.get("track_id"), r.get("car"), r.get("driver"))
                     and 0 <= (r.get("start_epoch") or 0) - (q.get("start_epoch") or 0) <= EVENT_GAP_S]
@@ -1002,7 +991,7 @@ def write_index(sessions: list[dict], out_dir: Path, h2h: dict | None = None, ov
         hay = " ".join(str(m.get(k) or "") for k in ("date", "track", "track_config", "car", "car_class", "driver", "session_type"))
         trk = f"{m['track']} — {m['track_config']}" if m.get("track_config") else m["track"]
         iso = (m.get("sort_key") or "")[:10] if re.match(r"\d{4}-\d{2}-\d{2}", m.get("sort_key") or "") else (m.get("date") or "")[:10]
-        r = res.get((m.get("subsession_id"), m.get("session_num"))) if "race" in m["session_type"].lower() else None
+        r = res.get((m.get("subsession_id"), m.get("session_num"))) if "race" in m["session_type"].lower() and not m.get("shared") else None   # recorded results are this PC's driver's
         me = RESULTS.mine(r) if r else None
         finish = f"P{me['pos']} / {r['n']}" if me and me.get("pos") else ""
         o = ov.get((m.get("track_id"), m.get("car")))
@@ -1228,6 +1217,11 @@ def write_technique_js(lib: Library, out_dir: Path) -> None:
             print(f"  ! technique history for track {tid} skipped: {e}", file=sys.stderr)
 
 
+TEAM = None                                # teamsync.py (shared team laps): not in every copy
+if features.has("team"):
+    import teamsync as TEAM  # noqa: E402
+
+
 def collect(paths: list) -> list[Path]:
     files: list[Path] = []
     seen = set()
@@ -1262,6 +1256,8 @@ def main(argv=None) -> int:
 
     inputs = args.inputs or TELEMETRY_FOLDERS
     files = collect(inputs)
+    if TEAM:
+        files += TEAM.shared_files()   # teammates' stints from the team repository
     if not files:  # first launch: a waiting page instead of a 404 (folders: TELEMETRY_FOLDERS at the top of this file)
         idx = write_empty_index(args.out, inputs)
         print(f"No sessions yet: waiting for your first drive (folder: {_folders_txt(inputs)})")
@@ -1291,7 +1287,7 @@ def main(argv=None) -> int:
         slugs = lib.file_sessions(p)
         return args.rebuild or tool_changed or not (lib.is_current(p) and all((out / "sessions" / f"{sl}.html").exists() and (out / "sessions" / f"{sl}.laps.js").exists() for sl in slugs))
 
-    prescan_templates(lib, [p for p in files if _stale(p)], args.step, args.rebuild)
+    prescan_templates(lib, [p for p in files if _stale(p) and p.suffix.lower() == ".ibt"], args.step, args.rebuild)
     goal_log = load_goal_log()
     n_new = 0
     for p in files:
@@ -1299,7 +1295,7 @@ def main(argv=None) -> int:
             continue  # unchanged since the last run
         try:
             st = p.stat()  # taken BEFORE reading: a file still being written is picked up next run
-            found = process_file(p, args.step, ideal=not args.no_ideal)
+            found = process_file(p, args.step, ideal=not args.no_ideal) if p.suffix.lower() == ".ibt" else TEAM.load_shared(p)
         except Exception as e:  # keep going on corrupt / partial files; the library is left untouched
             print(f"  ! {p.name}: {e}", file=sys.stderr)
             continue
@@ -1330,7 +1326,7 @@ def main(argv=None) -> int:
             ch = s.pop("_channels", None)
             s["meta"]["has_channels"] = bool(ch)  # the page only requests the channel file when it exists
             lib.add_session(s, ch)  # also sets meta.theoretical_alltime
-            s["meta"]["goal_live"] = goal_live_for(s["meta"], goal_log)
+            s["meta"]["goal_live"] = None if s["meta"].get("shared") else goal_live_for(s["meta"], goal_log)   # my goal log says nothing about a teammate's session
             write_session_html(s, out, args.offline)
             ch_size = write_channels_js(ch, out / "sessions" / f"{s['slug']}.channels.js", s["slug"])
             laps_size = write_laps_js(s, out / "sessions" / f"{s['slug']}.laps.js")

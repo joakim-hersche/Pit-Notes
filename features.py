@@ -10,11 +10,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # feature -> the file that carries it
-_FILES = {"overlay": "overlay.py", "planner": "race_planner.html", "others": "others.py", "results": "results.py"}
+_FILES = {"overlay": "overlay.py", "planner": "race_planner.html", "others": "others.py", "results": "results.py", "team": "teamsync.py"}
 
 
 def has(name: str) -> bool:
-    """True when the file of feature `name` ('overlay', 'planner', 'others', 'results') exists in this copy."""
+    """True when the file of feature `name` ('overlay', 'planner', 'others', 'results', 'team') exists in this copy."""
     return (HERE / _FILES[name]).is_file()
 
 

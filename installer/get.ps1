@@ -1,7 +1,8 @@
 # Pit Notes - install from the command line. Nothing is downloaded through the browser, so Windows shows no
-# "Windows protected your PC" box. Paste this one line into Windows PowerShell and press Enter:
+# "Windows protected your PC" box. Paste this one line into PowerShell or the Command Prompt and press Enter:
 #
-#     irm https://raw.githubusercontent.com/joakim-hersche/Pit-Notes/main/installer/get.ps1 | iex
+#     powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/joakim-hersche/Pit-Notes/main/installer/get.ps1 | iex"
+# (irm alone is not known in the Command Prompt: "'irm' is not recognized")
 #
 # What it does, in order:
 #   1. downloads the Pit Notes source code from GitHub (the same files you see on the project page) into a temporary folder

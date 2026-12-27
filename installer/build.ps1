@@ -34,7 +34,7 @@ $Public = $Public -or $isPublicTree
 # App files only - never goals, goal log, reports, others/, my_name.txt, race plans.
 $files = @(Get-ChildItem $root -Filter *.py | ForEach-Object Name) + @(
     "coach_ui.js", "session_template.html", "README.md", "requirements.txt", "environment.yml", "coach.ico", "THIRD_PARTY.md")
-if (-not $Public) { $files += "race_planner.html" }
+if (-not $Public) { $files += "race_planner.html"; if (Test-Path (Join-Path $root "team.json")) { $files += "team.json" } }   # team.json: address of the private team repository (Update button)
 foreach ($f in $files) { Copy-Item (Join-Path $root $f) $app }
 Get-ChildItem $root -Filter "LICENSE*" -File | ForEach-Object { Copy-Item $_.FullName $app }   # the project's licence, once the owner has chosen one
 foreach ($d in "tracks", "tracks_names") { Copy-Item (Join-Path $root $d) $app -Recurse }
@@ -65,7 +65,7 @@ if ($StageOnly) { "Installer files are in $stage"; exit 0 }
 # Safety net: no personal data in the package. Looks for the builder's Windows user name, a user folder path, and every
 # line of installer\private_patterns.txt (your own name etc.; not in the repository, one regular expression per line).
 # The project's own GitHub address is taken out first: it is public anyway and the one-line install (get.ps1) needs it.
-$repoSlug = "joakim-hersche/Pit-Notes"
+$repoSlug = "joakim-hersche/Pit-Notes"      # also matches the start of the private team repository's address in team.json (-replace ignores case)
 $patterns = @([regex]::Escape($env:USERNAME), [regex]::Escape('C:' + [char]92 + 'Users' + [char]92))
 $extra = Join-Path $PSScriptRoot "private_patterns.txt"
 if (Test-Path $extra) { $patterns += @(Get-Content $extra | Where-Object { $_.Trim() }) }

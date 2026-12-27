@@ -26,16 +26,16 @@ You need Windows 10 or 11 and iRacing. It takes about 5 minutes, needs an intern
 
 There are two ways. Both install the same thing.
 
-### Way 1: one line in PowerShell (no Windows warning)
+### Way 1: paste one line (no Windows warning)
 
-1. Press the Windows key, type `PowerShell`, press Enter. A blue window opens.
+1. Press the Windows key, type `PowerShell`, press Enter. A window opens. (The Command Prompt works too.)
 2. Paste this line and press Enter:
    ```
-   irm https://raw.githubusercontent.com/joakim-hersche/Pit-Notes/main/installer/get.ps1 | iex
+   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/joakim-hersche/Pit-Notes/main/installer/get.ps1 | iex"
    ```
 3. Continue at step 5 below ("Wait while Setup works").
 
-The line downloads this page's source code, builds the small program behind the desktop icon on your own PC, and runs the same install script as Setup. Because nothing is downloaded through your browser, Windows does not show its warning box. To look before installing, type `$env:PITNOTES_LOOK_ONLY = 1` and press Enter first: the line then only downloads and builds, and shows you the folder. The script it runs is [installer/get.ps1](installer/get.ps1), about 60 lines.
+The line downloads this page's source code, builds the small program behind the desktop icon on your own PC, and runs the same install script as Setup. Because nothing is downloaded through your browser, Windows does not show its warning box. To look before installing, type `$env:PITNOTES_LOOK_ONLY = 1` in PowerShell and press Enter first: the line then only downloads and builds, and shows you the folder. The script it runs is [installer/get.ps1](installer/get.ps1), about 60 lines.
 
 ### Way 2: download Setup
 

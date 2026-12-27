@@ -11,7 +11,9 @@ Everything below applies to both. Where it says "start Setup again", paste the l
 
 ## If Setup does not start or stops
 
-- **The pasted line prints red text about "running scripts is disabled".** That should not happen with the line as written. Check that you pasted the whole line, including `| iex` at the end.
+- **The pasted line prints red text about "running scripts is disabled".** That should not happen with the line as written. Check that you pasted the whole line, including `| iex"` at the end.
+- **"'irm' is not recognized as an internal or external command".** That was an older form of the line, pasted into the Command Prompt. Copy the line from the README again: it works in the Command Prompt and in PowerShell.
+- **"Windows did not let Setup change iRacing's settings".** Windows' ransomware protection (Controlled folder access) or another program protects your Documents folder. Pit Notes is installed anyway; press Alt+L in the car to record, or allow it in Windows Security and start Setup again.
 
 - **"Windows protected your PC" with only a "Don't run" button.** Click the small text **More info**, then **Run anyway**. Windows shows this for any program that has no paid code-signing certificate. To check the download first, compare its SHA-256 with the one on the release page (instructions in the README).
 - **Setup says it cannot find its files.** You started `Setup.exe` from inside the zip. Right-click the zip, choose "Extract All...", and start `Setup.exe` from the new folder.
@@ -22,7 +24,7 @@ Everything below applies to both. Where it says "start Setup again", paste the l
 ## If no session appears
 
 1. Open `Documents\iRacing\telemetry`. After a drive, a new file ending in `.ibt` should be there. If not, telemetry recording in iRacing is off: close iRacing completely, run `Setup.exe` again, start iRacing, drive and get out of the car. (Alt+L in iRacing also starts and stops recording by hand.)
-2. If the `.ibt` files are there but nothing shows up, your Documents folder may be somewhere else (for example OneDrive). The empty dashboard page lists the folders Pit Notes looks in; copy your `.ibt` files into the first one.
+2. If the `.ibt` files are there but nothing shows up, your Documents folder may be somewhere else (for example OneDrive). Pit Notes searches the usual places and the other drives. Still nothing? Click Coach (top right), then "What to do next", and paste the path of the folder with your `.ibt` files.
 3. Check that you drove 5 or more clean laps. Pit Notes only uses clean laps for its advice.
 
 ## What exactly Setup changes
