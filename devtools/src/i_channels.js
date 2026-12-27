@@ -55,6 +55,7 @@ function chLapNote() {   // why a lap has no channel data
   for (const [who, i] of [['You', A], ['Ref', B]]) {
     const l = INFO[i];
     if (l.virtual) out.push(`${who}: ${vlabel(i)} is a virtual lap (joined from segments): only the core channels exist.`);
+    else if (l.src === 'norm') out.push(`${who}: a normal lap has only the core channels.`);
     else if (l.src === 'xs' && !chLap(i)) out.push(`${who}: channels not available for this lap (${chXs[l.slug] ? 'the session has no channel file' : 'loading the session’s channel file…'}).`);
     else if (l.src === 'ref' && CHD.loaded && !chLap(i)) out.push(`${who}: channels not available for this lap.`);
   }

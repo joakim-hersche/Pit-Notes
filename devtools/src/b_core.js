@@ -83,11 +83,13 @@ function dShort(d, withTime) {
 }
 const lapName = i => { const l = INFO[i];
   if (l.virtual) return `${vlabel(i)}${l.kind === 'ultimate' ? '' : ' · ' + l.driver} · ${shortCar(l.car)} · ${fmt(l.time)}`;
+  if (l.src === 'norm') return `Normal lap · ${l.driver}${l.stint ? ' · stint ' + l.stint : ''} · ${fmt(l.time)} · ${l.nlaps} clean laps`;
   if (l.src === 'session') return `Lap ${l.lap} · ${fmt(l.time)}`;
   if (l.src === 'xs') return `Lap ${l.lap} · ${fmt(l.time)} · ${l.driver} · ${dShort(l.date)} ${l.session_type}`;
   return `${tagOf(i)} · ${l.driver} · ${shortCar(l.car)} · ${fmt(l.time)}`; };
 const lapShort = i => { const l = INFO[i];
   if (l.virtual) return vlabel(i);
+  if (l.src === 'norm') return 'Normal lap';
   if (l.src === 'session' || l.src === 'xs') return `Lap ${l.lap}`;
   return l.car === M.car ? firstName(l.driver) : `${firstName(l.driver)} · ${shortCar(l.car)}`; };
 function median(a) { if (!a.length) return null; a = [...a].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
@@ -258,7 +260,9 @@ function cornerMetric(ci, dv) {
   o.bd = (PB.kb - PA.kb) * STEP;               // + = you brake earlier
   o.youB = !PA.kink && peakBrake(a, PA) >= 10; o.refB = !PB.kink && (noPedals(B) || peakBrake(b, PB) >= 10);   // real braking: 10 % pedal or more between brake point and apex
   o.bdNone = noPedals(B) && PB.kb >= PB.ka - Math.round(5 / STEP);   // opponent lap: no clear slowing found, so no brake point
-  o.minA = a.v[PA.ka]; o.minB = b.v[PB.ka];
+  // a normal lap: the lowest speed of its corner (recipe: typical.py); its apex is only the middle position of many laps
+  const low = (i, s, ka) => INFO[i].src === 'norm' ? Math.min(...s.v.slice(k0, k1).filter(finite)) : s.v[ka];
+  o.minA = low(A, a, PA.ka); o.minB = low(B, b, PB.ka);
   const e = Math.round(100 / STEP);
   o.exA = a.v[Math.min(a.v.length - 1, PA.ka + e)]; o.exB = b.v[Math.min(b.v.length - 1, PB.ka + e)];
   o.thrA = a.t[PA.kt] - a.t[PA.ka]; o.thrB = noPedals(B) ? null : b.t[PB.kt] - b.t[PB.ka];

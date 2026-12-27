@@ -119,7 +119,7 @@ function tqAdvHTML() {
     const adv = tqAdvice(ci), m = DV.cm[ci], st = m.sloss > 0.02 ? cornerStory(ci) : null, ad = ci === first || st ? adviceFor(ci) : null;
     if (!adv.length && !st && !ad) { quiet.push(ci); continue; }
     const tips = adv.filter(x => !(ad && ad.cause && ad.cause.tip === x)).slice(0, st || ad ? 2 : 3);
-    h += `<div class="tqc ${ci === selC ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(cLab(ci))}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${ci === first ? '<span class="stt">start here</span>' : ''}${focBadge(ci)}<span class="${m.sloss > 0.02 ? 'cl' : m.sloss < -0.02 ? 'cg' : 'dim'}">${vsRef(m.sloss, 2)}</span></div>`
+    h += `<div class="tqc ${inSel(ci) ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(cLab(ci))}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${ci === first ? '<span class="stt">start here</span>' : ''}${focBadge(ci)}<span class="${m.sloss > 0.02 ? 'cl' : m.sloss < -0.02 ? 'cg' : 'dim'}">${vsRef(m.sloss, 2)}</span></div>`
       + (st ? `<div class="tqw">${st.where}.</div>` : '') + (ad ? (ad.do ? `<div class="tqd"><b>Change:</b> ${ad.do}.</div>` : `<div class="tqd">${ad.head}</div>`) + ad.evBlock : '')   // a plan corner has the plan's headline, not a lap-pair "do"
       + (tips.length ? `<ul class="dx">${tips.map(x => `<li>${x.t}</li>`).join('')}</ul>` : '') + '</div>';
   }
@@ -145,7 +145,7 @@ function fvtAdvHTML() {
   const cs = C.map((_, ci) => ci).filter(ci => finite(fastGain(ci))).sort((p, q) => fastGain(q) - fastGain(p));
   for (const ci of cs) {
     const g = fastGain(ci), d = fvtDiffs(ci).slice(0, 4);
-    h += `<div class="tqc ${ci === selC ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(C[ci].label)}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${focBadge(ci)}<span class="${g > 0.02 ? 'cg' : g < -0.02 ? 'cl' : 'dim'}">${Math.abs(g) < 0.005 ? 'same' : `${Math.abs(g).toFixed(2)} s ${g > 0 ? 'faster' : 'slower'}`}</span></div>${d.length ? `<ul>${d.map(x => `<li>${x.t}</li>`).join('')}</ul>` : ''}</div>`;
+    h += `<div class="tqc ${inSel(ci) ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(C[ci].label)}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${focBadge(ci)}<span class="${g > 0.02 ? 'cg' : g < -0.02 ? 'cl' : 'dim'}">${Math.abs(g) < 0.005 ? 'same' : `${Math.abs(g).toFixed(2)} s ${g > 0 ? 'faster' : 'slower'}`}</span></div>${d.length ? `<ul>${d.map(x => `<li>${x.t}</li>`).join('')}</ul>` : ''}</div>`;
   }
   return h;
 }
@@ -175,13 +175,13 @@ function tqAllHTML() {
   if (NOREF) {   // your fastest lap / your typical lap, per corner
     let t = '<table class="tbl"><thead><tr><th class="l">Corner</th>' + defs.map(q => `<th${q.tip ? ` title="${esc(q.tip)}"` : ''}>${esc(q.lbl.replace(/ \(.*\)/, ''))}${q.u && q.k !== 'gear' ? ' ' + q.u : ''}</th>`).join('') + '</tr></thead><tbody>';
     C.forEach((c, ci) => { const a = tqOf(FASTEST, ci), f = (q, v) => !finite(v) ? '–' : q.k === 'gear' ? '' + v : v.toFixed(q.dp);
-      t += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + defs.map(q => `<td><span style="color:var(--best)">${f(q, a && a[q.k])}</span> <span class="dim">/</span> <span class="mut">${f(q, typTq(ci, q.k))}</span></td>`).join('') + '</tr>'; });
+      t += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + defs.map(q => `<td><span style="color:var(--best)">${f(q, a && a[q.k])}</span> <span class="dim">/</span> <span class="mut">${f(q, typTq(ci, q.k))}</span></td>`).join('') + '</tr>'; });
     return t + '</tbody></table>';
   }
   let h = '<table class="tbl"><thead><tr><th class="l">Corner</th>' + defs.map(q => `<th${q.tip ? ` title="${esc(q.tip)}"` : ''}>${esc(q.lbl.replace(/ \(.*\)/, ''))}${q.u && q.k !== 'gear' ? ' ' + q.u : ''}</th>`).join('') + '</tr></thead><tbody>';
   C.forEach((c, ci) => {
     const a = tqOf(A, ci), b = tqOf(B, ci), f = (q, v) => v == null ? '–' : q.k === 'gear' ? '' + v : v.toFixed(q.dp);
-    h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + defs.map(q => `<td><span class="cy">${f(q, a && a[q.k])}</span> <span class="dim">/</span> <span class="cr">${f(q, b && b[q.k])}</span></td>`).join('') + '</tr>';
+    h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + defs.map(q => `<td><span class="cy">${f(q, a && a[q.k])}</span> <span class="dim">/</span> <span class="cr">${f(q, b && b[q.k])}</span></td>`).join('') + '</tr>';
   });
   return h + '</tbody></table>';
 }
@@ -228,7 +228,7 @@ defSheet('technique', 'Technique', () =>
   PNL('tqall', 'tall', '<span id="tqallt">All corners · <span class="cy">you</span> / <span class="cr">ref</span> · click a row</span>', {body: '<div id="tqallb" style="padding:0 10px 8px"></div>'}),
   {
     init() {
-      const pickC = e => { const r = e.target.closest('[data-c]'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); };
+      const pickC = e => { const r = e.target.closest('[data-c]'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); };
       for (const id of ['pb-tqadv', 'pb-tqall']) $(id).addEventListener('click', pickC);
       this.draw();
     },

@@ -9,6 +9,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+import bests
+import typical
 from style import CSS, coach_loader, fmt_date, tabs
 
 PALETTE = ["#3d9bff", "#ff8a3d", "#2fd27c", "#b98cff", "#ffd23d", "#ff4d5e"]
@@ -411,8 +413,8 @@ def _when(m) -> datetime:
             return datetime(2000, 1, 1)
 
 
-def _cmp_table(drivers, cell, tmpl_cs, colors, same_car: bool) -> str:
-    """cell[driver][corner n] = best segment dict (with car, nlaps). Margins < TIE_S are ties and count as nobody's win."""
+def _cmp_table(drivers, cell, tmpl_cs, colors, same_car: bool, link=None) -> str:
+    """link(corner n) = address of a comparison page, instead of the links to the winner's lap.  cell[driver][corner n] = best segment dict (with car, nlaps). Margins < TIE_S are ties and count as nobody's win."""
     rows, wins = [], {d: 0 for d in drivers}
     ties, gave = 0, {d: 0.0 for d in drivers}
     for c in tmpl_cs:
@@ -435,10 +437,12 @@ def _cmp_table(drivers, cell, tmpl_cs, colors, same_car: bool) -> str:
              f"<span class=sub>{_e(have[k]['car'])} · {have[k]['nlaps']} lap{'s' if have[k]['nlaps'] != 1 else ''}</span></td>") if k in have else "<td class=num>–</td>"
             for k in drivers)
         ws = have[w]
-        steal = f"../sessions/{ws['session_slug']}.html#corner-{c['n']}-lap-{ws['lap']}"
-        if tie:
+        if link:
+            links = f"<a href='{_e(link(c['n']))}'>Compare</a>"
+        elif tie:
             links = ""
         else:
+            steal = f"../sessions/{ws['session_slug']}.html#corner-{c['n']}-lap-{ws['lap']}"
             lbl = lambda k: (f"{_e(k)}: steal {_e(w)}'s line" if same_car or have[k]["car"] == ws["car"] else f"{_e(k)}: see line (different car)")
             links = " ".join(f"<a href='{_e(steal)}'>{lbl(k)}</a>" for k in drivers if k != w and k in have)
         who = "<span class=lose>tie</span>" if tie else f"<span class=win>{_e(w)}</span>"
@@ -454,7 +458,34 @@ def _cmp_table(drivers, cell, tmpl_cs, colors, same_car: bool) -> str:
             + "".join(rows) + "</tbody></table></div>")
 
 
-def write_h2h(lib, out_dir: Path) -> list[Path]:
+def _normal_html(lib, out_dir, tid, car, drivers, tmpl_cs, colors, me=None) -> str:
+    """Normal lap against normal lap in one car (typical.py): each driver's clean laps of one race, the newest they shared if there is one, else of
+    the events closest in time.  Same numbers as the session page it links to (#normal)."""
+    recs = lib.data["sessions"]
+    entries = [s for s in lib._analysis[tid]["sessions"] if s["car"] == car and sum(d in (s.get("normal") or {}) for d in drivers) >= 2]
+    lead = me if me in drivers else drivers[0]
+    own = [s for s in entries if s["slug"] in s["normal"].get(lead, {}).get("slugs", [])]      # the page's own laps count, not a stand-in for them
+    if not own:
+        return ""
+    event = lambda s, d: bests._event_key(recs[s["normal"][d]["slugs"][0]]) if d in s["normal"] else None
+    shared = [s for s in own if any(event(s, d) == event(s, lead) for d in drivers if d != lead)]
+    page = (shared or own)[-1]                                                 # newest
+    res = {d: r for d in drivers if d in page["normal"] and (r := typical.for_driver(out_dir, f"{tid}|{car}|{d}", page["normal"][d]["slugs"], tmpl_cs))}
+    cell = {d: {str(c["n"]): {"time": t, "car": car, "nlaps": r["n"]} for c, (t, _) in zip(tmpl_cs, r["corners"], strict=True)} for d, r in res.items()}
+    tb = _cmp_table(list(cell), cell, tmpl_cs, colors, True, link=lambda n: f"../sessions/{page['slug']}.html#normal-{n}") if len(res) >= 2 else ""
+    if not tb:
+        return ""
+    order = sorted(res, key=lambda d: res[d]["time"])
+    gap = res[order[1]]["time"] - res[order[0]]["time"]
+    lead_txt = f"{_e(order[0])} is <b>{gap:.3f} s</b> a lap faster than {_e(order[1])}. " if len(order) == 2 else ""
+    src = lambda d: (lambda m: f"{res[d]['n']} clean laps, {m['session_type']} {fmt_date(m['date'])}")(recs[res[d]["slugs"][-1]])
+    laps = " · ".join(f"<b>{_e(d)} {_fmt(res[d]['time'])}</b> ({_e(src(d))})" for d in order)
+    where = "Both from the same race, all stints together." if shared else "You have not driven the same event in this car, so tires, fuel and weather may differ."
+    return (f"<h3>Normal laps: {_e(car)}</h3><p>What each driver usually does: the middle value of all his clean laps of one race, so one lucky or spoiled lap does not decide it. {where}</p>"
+            f"<p>{laps}. {lead_txt}<a href='../sessions/{_e(page['slug'])}.html#normal'>Compare the two normal laps in detail, also stint by stint</a></p>{tb}")
+
+
+def write_h2h(lib, out_dir: Path, me: str | None = None) -> list[Path]:
     d = Path(out_dir) / "h2h"
     d.mkdir(parents=True, exist_ok=True)
     keep, written = set(), []
@@ -493,10 +524,14 @@ def write_h2h(lib, out_dir: Path) -> list[Path]:
             sections = []
             if len(drivers) >= 2 and tmpl_cs:
                 shared = sorted(c for c, per in seg_car.items() if len(per) >= 2)
-                for car in shared:   # same car first: this is the default comparison
+                for car in shared:   # normal laps first: a single fastest lap can be an exception
+                    nl = _normal_html(lib, out_dir, tid, car, sorted(seg_car[car]), tmpl_cs, colors, me)
+                    if nl:
+                        sections.append(nl)
+                for car in shared:
                     tb = _cmp_table(sorted(seg_car[car]), seg_car[car], tmpl_cs, colors, True)
                     if tb:
-                        sections.append(f"<h3>Same car: {_e(car)} (default comparison)</h3><p>Each driver's best segment of every corner in this car. "
+                        sections.append(f"<h3>Best pieces: {_e(car)}</h3><p>Each driver's single fastest time in every corner in this car: what is possible, not what is usual. "
                                         f"The number under each time is the car and how many laps that driver has in it.</p>{tb}")
                 cross_needed = len(seg_car) > 1
                 tb = _cmp_table(drivers, seg_any, tmpl_cs, colors, False) if cross_needed else ""
@@ -522,7 +557,7 @@ def write_h2h(lib, out_dir: Path) -> list[Path]:
             f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             f"<title>Head-to-head - {_e(ti['track'])}</title><style>{CSS}{H2H_CSS}</style></head><body><main>"
             + _top(lib, tid, f"Head-to-head · {ti['track']}", f"{ti['config']}{' · ' if ti['config'] else ''}{(ti["len"] or 0) / 1000:.3f} km", h2h_link=False)
-            + "<p>Optimal · all-time = the fastest segment of every corner joined into one lap (optimistic best case). Same-car comparisons come first. "
+            + "<p>Optimal · all-time = the fastest segment of every corner joined into one lap (optimistic best case). Normal laps come first, best pieces after that. "
               "Differences under 0.10 s are ties. The links open the winner's lap in the session workbook, at that corner.</p>"
             + "".join(body) + "</main>" + coach_loader(True) + "</body></html>")
         name = f"{track_slug(lib, tid)}.html"

@@ -1289,7 +1289,7 @@ def main(argv=None) -> int:
         lib.reset_templates()  # corner templates are re-created from the first session seen per track
     # a new version of the tool (template or analysis code changed): re-process every session once, keep corner templates
     import hashlib
-    sig = hashlib.sha1(b"".join((SCRIPT_DIR / n).read_bytes() for n in ("session_template.html", "ibt_report.py", "analysis.py", "corners.py", "bests.py", "library.py", "pages.py", "channels.py", "chassis.py", "cartrack.py")
+    sig = hashlib.sha1(b"".join((SCRIPT_DIR / n).read_bytes() for n in ("session_template.html", "ibt_report.py", "analysis.py", "corners.py", "bests.py", "library.py", "pages.py", "channels.py", "chassis.py", "cartrack.py", "typical.py")
                                 if (SCRIPT_DIR / n).exists())).hexdigest()[:16]
     sig_file = out / ".tool_sig"
     tool_changed = not args.rebuild and bool(lib.data.get("sessions")) and (sig_file.read_text().strip() if sig_file.exists() else "") != sig
@@ -1369,7 +1369,7 @@ def main(argv=None) -> int:
     sessions = list(lib.data["sessions"].values())
     if sessions:
         pages.write_plans(lib, out)
-        pages.write_h2h(lib, out)
+        pages.write_h2h(lib, out, ME_DRIVER)
         ov = {}
         try:
             ov = cartrack.write_all(lib, out, ME_DRIVER, _plotly_tag(args.offline, out))   # one overview page per car + track

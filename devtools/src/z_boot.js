@@ -16,6 +16,8 @@
 // deep links (the viewer only passes letters / digits / hyphens): #corner-3-lap-5 (also #corner=3&lap=5), #lapA-4-lapB-2 (You = lap 4, Ref = lap 2 of THIS session; either part alone also works: #lapA-4, #lapB-2) or a worksheet name (#race)
 function parseHash() {
   let h = ''; try { h = decodeURIComponent(location.hash.replace(/^#/, '')); } catch (e) {}
+  const nm = h.match(/^normal(?:-(\d+))?$/);   // both drivers' normal laps, optionally at one corner
+  if (nm) return {normal: true, nc: nm[1] ? +nm[1] : null};
   let p = h.match(/^lapA-(\d+)(?:-lapB-(\d+))?$/);
   if (p) return {pair: [+p[1], p[2] != null ? +p[2] : null]};
   p = h.match(/^lapB-(\d+)$/);
@@ -25,6 +27,11 @@ function parseHash() {
 }
 function applyDeepLink(first) {
   const d = parseHash();
+  if (d.normal && first) { setTimeout(() => applyDeepLink(false)); return null; }   // the page is not built yet
+  if (d.normal) {
+    pickNormPair().then(ok => { const ci = C.findIndex(c => c.n === d.nc); if (ok && ci >= 0) { openSheet('corners'); selectCorner(ci); } });
+    return null;
+  }
   if (d.pair) {
     const ia = d.pair[0] == null ? -1 : LAPS.findIndex(l => l.lap === d.pair[0]), ib = d.pair[1] == null ? -1 : LAPS.findIndex(l => l.lap === d.pair[1]);
     if (ib >= 0 && NOREF) applyNoref(false);   // a link that names a reference lap turns the comparison back on

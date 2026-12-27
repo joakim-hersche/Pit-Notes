@@ -668,11 +668,13 @@ function dShort(d, withTime) {
 }
 const lapName = i => { const l = INFO[i];
   if (l.virtual) return `${vlabel(i)}${l.kind === 'ultimate' ? '' : ' · ' + l.driver} · ${shortCar(l.car)} · ${fmt(l.time)}`;
+  if (l.src === 'norm') return `Normal lap · ${l.driver}${l.stint ? ' · stint ' + l.stint : ''} · ${fmt(l.time)} · ${l.nlaps} clean laps`;
   if (l.src === 'session') return `Lap ${l.lap} · ${fmt(l.time)}`;
   if (l.src === 'xs') return `Lap ${l.lap} · ${fmt(l.time)} · ${l.driver} · ${dShort(l.date)} ${l.session_type}`;
   return `${tagOf(i)} · ${l.driver} · ${shortCar(l.car)} · ${fmt(l.time)}`; };
 const lapShort = i => { const l = INFO[i];
   if (l.virtual) return vlabel(i);
+  if (l.src === 'norm') return 'Normal lap';
   if (l.src === 'session' || l.src === 'xs') return `Lap ${l.lap}`;
   return l.car === M.car ? firstName(l.driver) : `${firstName(l.driver)} · ${shortCar(l.car)}`; };
 function median(a) { if (!a.length) return null; a = [...a].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
@@ -843,7 +845,9 @@ function cornerMetric(ci, dv) {
   o.bd = (PB.kb - PA.kb) * STEP;               // + = you brake earlier
   o.youB = !PA.kink && peakBrake(a, PA) >= 10; o.refB = !PB.kink && (noPedals(B) || peakBrake(b, PB) >= 10);   // real braking: 10 % pedal or more between brake point and apex
   o.bdNone = noPedals(B) && PB.kb >= PB.ka - Math.round(5 / STEP);   // opponent lap: no clear slowing found, so no brake point
-  o.minA = a.v[PA.ka]; o.minB = b.v[PB.ka];
+  // a normal lap: the lowest speed of its corner (recipe: typical.py); its apex is only the middle position of many laps
+  const low = (i, s, ka) => INFO[i].src === 'norm' ? Math.min(...s.v.slice(k0, k1).filter(finite)) : s.v[ka];
+  o.minA = low(A, a, PA.ka); o.minB = low(B, b, PB.ka);
   const e = Math.round(100 / STEP);
   o.exA = a.v[Math.min(a.v.length - 1, PA.ka + e)]; o.exB = b.v[Math.min(b.v.length - 1, PB.ka + e)];
   o.thrA = a.t[PA.kt] - a.t[PA.ka]; o.thrB = noPedals(B) ? null : b.t[PB.kt] - b.t[PB.ka];
@@ -1126,10 +1130,30 @@ function hook(id, name) {
   if (c.init && vis(gd)) c[name](gd); else c.dirty = true;
 }
 function setRange(r) { xRange = r; rangeApply(); }
+// several corners in a row as one section (they flow together): GRP = [first, last] or null. selC stays the corner clicked last, for the
+// sheets that explain a single corner. Shift-click a second corner, or press 'Several' and click the first and the last one.
+let GRP = null, MULTI = false, ANCHOR = -1;
+const inSel = ci => GRP ? ci >= GRP[0] && ci <= GRP[1] : ci === selC;
+const grpList = () => { const o = []; if (GRP) for (let i = GRP[0]; i <= GRP[1]; i++) o.push(i); return o; };
+const selLabel = () => GRP ? `${C[GRP[0]].label}–${C[GRP[1]].label}` : C[selC].label;
+const selSeg = () => GRP ? [C[GRP[0]].seg_start_m, C[GRP[1]].seg_end_m] : [C[selC].seg_start_m, C[selC].seg_end_m];
+const selK = () => GRP ? [DV.cm[GRP[0]].k0, DV.cm[GRP[1]].k1] : [DV.cm[selC].k0, DV.cm[selC].k1];
+const selWin = () => GRP ? {win0: cornerWin(GRP[0]).win0, win1: cornerWin(GRP[1]).win1} : cornerWin(selC);
+function clickCorner(ci, e, o) {   // a click on a corner anywhere: on its own, or extending the section
+  const add = e && e.shiftKey; if (add) { const s = getSelection(); if (s) s.removeAllRanges(); }   // shift-click also marks text
+  if (o && o.solo) { MULTI = false; selectCorner(ci, o); return; }
+  if (add && ANCHOR < 0) ANCHOR = selC;
+  if ((add || MULTI) && ANCHOR >= 0 && ANCHOR !== ci) { GRP = [Math.min(ANCHOR, ci), Math.max(ANCHOR, ci)]; selectCorner(ci, Object.assign({keep: true}, o)); return; }
+  selectCorner(ci, o); ANCHOR = ci;
+}
+function setMulti(on) {
+  MULTI = on; ANCHOR = -1;
+  if (!on && GRP) selectCorner(selC, {zoom: !!xRange}); else syncChips();
+}
 function selectCorner(ci, o = {}) {
-  ci = (ci + NC) % NC; selC = ci;
+  ci = (ci + NC) % NC; selC = ci; if (!o.keep) { GRP = null; ANCHOR = -1; }
   const m = DV.cm[ci];
-  if (o.zoom !== false) { const w = cornerWin(ci); xRange = [w.win0 * STEP, w.win1 * STEP]; view = {t: 'corner', i: ci}; }
+  if (o.zoom !== false) { const w = selWin(); xRange = [w.win0 * STEP, w.win1 * STEP]; view = {t: 'corner', i: ci}; }
   if (o.cursor !== false) cursorD = m.kc * STEP;
   syncChips();
   for (const id in CH) if (CH[id].onCorner || (CH[id].redraw && CH[id].redraw.includes('onCorner'))) hook(id, 'onCorner');
@@ -1148,12 +1172,14 @@ function buildChips() {
   SECS.forEach((s, i) => h += `<button class="cc sec" data-v="s${i}">${s.label}</button>`);
   h += '<span class="sep"></span>';
   C.forEach((c, i) => h += `<button class="cc ${FOC.has(c.n) ? 'foc' : ''}" data-v="c${i}" title="${esc(c.label)} · apex ${Math.round(c.apex_m)} m${FOC.has(c.n) ? ' · ' + (PLAN.is_hint ? 'hint' : 'focus') + ' corner' : ''}">${esc(c.label)}</button>`);
+  if (NC > 1) h += `<span class="sep"></span><button class="cc" data-v="multi" title="Several corners as one section, for corners that flow together: press this, then click the first and the last corner. Or hold Shift and click a second corner.">Several</button>`;
   $('cchips').innerHTML = h;
 }
 function syncChips() {
   document.querySelectorAll('#cchips .cc').forEach(b => {
     const v = b.dataset.v; let on = false;
-    if (v === 'lap') on = !xRange; else if (v[0] === 's') on = view.t === 'sec' && view.i === +v.slice(1) && !!xRange; else on = selC === +v.slice(1) && (SHEET !== 'driver' ? true : view.t === 'corner' && !!xRange);
+    if (v === 'multi') { b.classList.toggle('on', MULTI); return; }
+    if (v === 'lap') on = !xRange; else if (v[0] === 's') on = view.t === 'sec' && view.i === +v.slice(1) && !!xRange; else on = inSel(+v.slice(1)) && (SHEET !== 'driver' ? true : view.t === 'corner' && !!xRange);
     b.classList.toggle('on', on);
     if (v[0] === 'c' && DV) { const l = SAMEPAIR() ? 0 : DV.cm[+v.slice(1)].sloss; b.classList.toggle('cl', l > 0.05 && !on); b.classList.toggle('cg', l < -0.05 && !on);
       if (l > 0.05 && !on) b.dataset.m = '▲'; else if (l < -0.05 && !on) b.dataset.m = '▼'; else delete b.dataset.m;   // slower / faster by shape as well as colour
@@ -1162,7 +1188,8 @@ function syncChips() {
 }
 $('cchips').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v;
-  if (v === 'lap') setLap(); else if (v[0] === 's') setSector(+v.slice(1)); else selectCorner(+v.slice(1));
+  if (v === 'multi') setMulti(!MULTI);
+  else if (v === 'lap') setLap(); else if (v[0] === 's') setSector(+v.slice(1)); else clickCorner(+v.slice(1), e);
 });
 function zoomBy(f) {
   const w = xRange ? xRange[1] - xRange[0] : L, nw = w * f;
@@ -1185,13 +1212,14 @@ $('hmeta').title = `${M.car} · ${M.car_class || ''} · ${M.session_type}\n${M.d
 function tagOf(i) {
   const q = PICKS.find(p => p.i === i); if (q) return q.label;
   const l = INFO[i];
-  return l.virtual ? vlabel(i) : l.src === 'xs' ? 'Other session' : l.src === 'ref' ? 'Reference' : 'Session lap';
+  return l.virtual ? vlabel(i) : l.src === 'norm' ? (isMe(l.driver) ? 'My' : firstName(l.driver) + '\'s') + ' normal lap' : l.src === 'xs' ? 'Other session' : l.src === 'ref' ? 'Reference' : 'Session lap';
 }
 function refExplain(i) {   // one plain sentence: what the reference lap is
   const l = INFO[i], q = PICKS.find(p => p.i === i), k = q ? q.k : '';
   let t;
   if (l.kind === 'other') t = `Fastest lap of another car in your races (${esc(l.driver)}), recorded live. iRacing only shares speed, gear, rpm and steering of other cars: no pedals, so brake and throttle show "no data" and their brake points are estimated.`;
   else if (l.virtual) t = l.kind === 'ultimate' ? 'Not a real lap: the best piece of every corner by anyone in this car, joined together.' : 'Not a real lap: your best piece of every corner joined together. Expect to find about half of the gap.';
+  else if (l.src === 'norm') t = `Not one single lap: what ${isMe(l.driver) ? 'you' : esc(l.driver)} usually ${isMe(l.driver) ? 'do' : 'does'}, the middle value of ${l.nlaps} clean laps (${esc(l.from)}${l.span ? ', ' + l.span : ''}).`;
   else if (k === 'pb') t = 'Your fastest lap in this car on this track.';
   else if (k.startsWith('pb:')) t = `${esc(l.driver)}'s fastest lap in this car on this track.`;
   else if (l.src === 'session') t = `Lap ${esc(l.lap)} of this session${i !== A && !refIdx.length ? ' (no other saved laps on this track yet)' : ''}.`;
@@ -1216,7 +1244,7 @@ function ddHTML(which) {
   const it = i => `<button type="button" class="it ${i === cur ? 'pickd' : ''} ${INFO[i].valid === false ? 'inv' : ''}" data-i="${i}" title="${esc(INFO[i].virtual ? segSources(i) : '')}"><b>${esc(lapName(i))}</b><span class="mut">${INFO[i].valid === false ? 'invalid' : (INFO[i].src === 'session' && M.best ? (INFO[i].time === M.best ? 'best' : '+' + (INFO[i].time - M.best).toFixed(3)) : '')}</span>${INFO[i].src === 'ref' ? `<em>${INFO[i].virtual ? '<span class="vl">virtual lap</span> · ' : ''}${esc(INFO[i].session_type)} · ${esc(dShort(INFO[i].date, true))} · ${esc(INFO[i].car)}${fuelTag(i)}</em>` : ''}</button>`;
   let h = which === 'B' ? (NOREF ? `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--best)">All my laps:</b> your fastest lap of this session (lap ${esc(INFO[FASTEST].lap)}, ${fmt(INFO[FASTEST].time)}) in purple, every other clean lap next to it. Pick any lap below to compare two laps again.</div><button type="button" class="brw" data-noref="0">Back to comparing two laps</button>`
     : `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--ref)">Compared with:</b> ${refExplain(B)}</div><button type="button" class="brw" data-noref="1" title="Your fastest lap of this session against all your other laps: per-lap tables on Technique and Corners, every lap in the traces">All my laps · fastest highlighted</button>`) : '<div class="mut" style="font-size:14px;margin:0 2px 8px">The lap being analysed (blue everywhere).</div>';
-  h += segHTML();
+  h += normHTML(which) + segHTML();
   const qs = picksNow(other);
   if (qs.length) h += `<h4>Quick picks</h4><div class="qp">${qs.map(q => `<button type="button" data-q="${esc(q.k)}" class="${q.i === cur ? 'on' : ''}" title="${esc(q.tip + ' · ' + lapName(q.i))}">${esc(q.label)}${INFO[q.i].virtual ? ' <span class="dim">(virtual)</span>' : ''}</button>`).join('')}</div>`;
   h += `<button type="button" class="brw" data-browse="${which}">Browse all laps… <kbd>L</kbd></button>`;
@@ -1235,6 +1263,7 @@ for (const w of ['A', 'B']) {
     const sg = e.target.closest('[data-drv]'); if (sg) { DRV = sg.dataset.drv; $('dd' + w).innerHTML = ddHTML(w); if (typeof lbSync === 'function') lbSync(); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.browse) { closeDD(); openBrowser(b.dataset.browse); return; }
+    if (b.dataset.np || b.dataset.nd) { closeDD(); if (b.dataset.np) pickNormPair(); else pickNormal({[w]: b.dataset.nd}, +b.dataset.no); return; }
     if (b.dataset.noref) { closeDD(); setNoref(b.dataset.noref === '1'); return; }
     pick(w, b.dataset.q ? qpIdx(b.dataset.q) : +b.dataset.i); closeDD();
   });
@@ -1303,6 +1332,7 @@ function fuelNote() {   // one sentence: both loads and what the difference is r
 function chipSub(i) {
   const l = INFO[i];
   if (l.virtual) return l.kind === 'ultimate' ? 'virtual · best segments of all drivers' : l.kind === 'session' ? `virtual · session ${esc(dShort(l.date))}` : 'virtual · all sessions';
+  if (l.src === 'norm') return `${l.nlaps} clean laps · ${esc(l.from)}`;
   return `${esc(l.session_type)} ${esc(dShort(l.date))}${fuelTag(i)}`;
 }
 function syncHeader() {
@@ -1578,6 +1608,8 @@ function cornerStory(ci) {   // {ci, loss, split, phase, where, cause: {do, nums
   const where = phase ? `<b>${sdur(phase.v)} of the ${sdur(m.sloss)} is lost ${phase.where}</b> (${phase.sub})` : `The loss is spread over the corner (${sp})`;
   return {ci, loss: m.sloss, split, phase, where, cause};
 }
+const THISLAP = cap => { const t = INFO[A].src === 'norm' ? 'your normal lap' : 'this lap'; return cap ? t[0].toUpperCase() + t.slice(1) : t; };
+const ONLAP = () => INFO[A].src === 'norm' ? 'on your normal lap' : 'on this lap only';
 function planCause(ci) {   // no cause in the lap pair (or no pair): this lap against your own best piece of the corner (the practice plan's targets)
   const f = PLAN && (PLAN.corners || []).find(q => q.n === C[ci].n); if (!f) return null;
   if (f.kink && !NOREF) return null;   // with a lap pair the numbers decide (cornerStory); only "All my laps" has no pair to read
@@ -1597,13 +1629,13 @@ window.HL_SUP = new Set();   // plan corners whose headline the self-check suppr
 const hlOk = f => { const d = HLDIR[f.headline_kind]; return d != null && finite(f.typ) && finite(f.best) && (f.typ - f.best) * d > 0; };
 function thisLapLine(f, kc) {   // one short line: is THIS lap worse in the same thing as the headline?
   const K = f.headline_kind, s = S[A], P = kpOf(A, kc), r0 = Math.round; let worse = null, txt = '';
-  if (K === 'brake_late' || K === 'brake_early') { if (P.kink || peakBrake(s, P) < 10) return 'This lap: no real braking here.'; const v = P.kb * STEP, d = v - f.best; worse = K === 'brake_late' ? d <= -5 : d >= 5; txt = `This lap: brake point ${r0(v)} m.`; }
-  else if (K === 'apex' || K === 'flat' || K === 'carry') { const v = s.v[P.ka]; worse = f.best - v >= 1.5; txt = `This lap: speed at the apex ${r0(v)} km/h.`; }
-  else if (K === 'thr') { const v = (P.kt - P.ka) * STEP; worse = v - f.best >= 4; txt = `This lap: full throttle ${r0(v)} m after the apex.`; }
+  if (K === 'brake_late' || K === 'brake_early') { if (P.kink || peakBrake(s, P) < 10) return THISLAP(1) + ': no real braking here.'; const v = P.kb * STEP, d = v - f.best; worse = K === 'brake_late' ? d <= -5 : d >= 5; txt = `${THISLAP(1)}: brake point ${r0(v)} m.`; }
+  else if (K === 'apex' || K === 'flat' || K === 'carry') { const v = s.v[P.ka]; worse = f.best - v >= 1.5; txt = `${THISLAP(1)}: speed at the apex ${r0(v)} km/h.`; }
+  else if (K === 'thr') { const v = (P.kt - P.ka) * STEP; worse = v - f.best >= 4; txt = `${THISLAP(1)}: full throttle ${r0(v)} m after the apex.`; }
   else { const pci = C.findIndex(c => c.n === f.prev_n); if (pci < 0) return ''; const Q = kpOf(A, pci);
-    if (K === 'exit_thr') { const v = (Q.kt - Q.ka) * STEP; worse = v - f.best >= 3; txt = `This lap: full throttle ${r0(v)} m after the ${cLab(pci)} apex.`; }
-    else { const v = s.v[Q.ka]; worse = f.best - v >= 1.5; txt = `This lap: speed at the ${cLab(pci)} apex ${r0(v)} km/h.`; } }
-  return worse ? txt : 'This lap was already as good as your best piece here; the gap shows on your typical laps.';
+    if (K === 'exit_thr') { const v = (Q.kt - Q.ka) * STEP; worse = v - f.best >= 3; txt = `${THISLAP(1)}: full throttle ${r0(v)} m after the ${cLab(pci)} apex.`; }
+    else { const v = s.v[Q.ka]; worse = f.best - v >= 1.5; txt = `${THISLAP(1)}: speed at the ${cLab(pci)} apex ${r0(v)} km/h.`; } }
+  return worse ? txt : THISLAP(1) + ' was already as good as your best piece here; the gap shows on your typical laps.';
 }
 function planAdvice(ci) {   // the practice plan's headline verbatim (decided in bests.py from your typical laps vs your best piece), its typical-lap evidence, and one line about this lap
   const n = C[ci].n, f = PLAN && (PLAN.corners || []).find(q => q.headline && (q.n === n || (/^exit_/.test(q.headline_kind) && q.prev_n === n)));
@@ -1619,11 +1651,11 @@ function adviceFor(ci) {   // the one instruction for a corner: the plan's headl
   const m = DV && DV.cm[ci], st = m ? cornerStory(ci) : null;
   if (m && !NOREF && m.sloss < 0.05) {   // the corner after this one is a flat-out kink whose loss is the exit of this corner: one sentence for both
     const nx = (ci + 1) % NC, ns = nx !== ci ? cornerStory(nx) : null;
-    if (ns && ns.cause && ns.cause.prev === ci && (DV.cm[nx].sloss > 0.02 || (PLAN && (PLAN.corners || []).some(q => q.n === C[nx].n)))) return packAdvice(ci, ns.cause, 'reference', 'cr', `this lap vs ${tagOf(B)}`, st);
+    if (ns && ns.cause && ns.cause.prev === ci && (DV.cm[nx].sloss > 0.02 || (PLAN && (PLAN.corners || []).some(q => q.n === C[nx].n)))) return packAdvice(ci, ns.cause, 'reference', 'cr', `${THISLAP()} vs ${tagOf(B)}`, st);
   }
   const inPlan = !!(PLAN && (PLAN.corners || []).some(q => q.n === C[ci].n));   // a plan corner keeps its flat / exit advice even when this lap pair loses little there
-  let cause = st && st.cause && (m.sloss > 0.02 || (inPlan && (st.cause.flat || st.cause.prev != null))) ? st.cause : null, who = 'reference', cls = 'cr', refTxt = `this lap vs ${tagOf(B)}`;
-  if (!cause) { const p = inPlan ? planCause(ci) : null; if (p) { cause = p; who = p.prev != null ? 'reference' : 'your best piece'; cls = p.prev != null ? 'cr' : 'cb'; refTxt = p.prev != null ? 'this lap' : 'this lap vs your best piece of this corner'; } }
+  let cause = st && st.cause && (m.sloss > 0.02 || (inPlan && (st.cause.flat || st.cause.prev != null))) ? st.cause : null, who = 'reference', cls = 'cr', refTxt = `${THISLAP()} vs ${tagOf(B)}`;
+  if (!cause) { const p = inPlan ? planCause(ci) : null; if (p) { cause = p; who = p.prev != null ? 'reference' : 'your best piece'; cls = p.prev != null ? 'cr' : 'cb'; refTxt = p.prev != null ? THISLAP() : THISLAP() + ' vs your best piece of this corner'; } }
   if (!cause) return null;
   return packAdvice(ci, cause, who, cls, refTxt, st);
 }
@@ -1650,12 +1682,12 @@ function workOn() {   // THE next step, by priority: 1 consistency, 2 an unmet g
       'Why this one: you have a goal that is not met yet, so it comes before a one-lap difference.', sgo('corners', 'Open ' + esc(unmet.g.corner_label || 'goal') + ' in Corners', unmet.ci),
       met.length ? `${met.map(esc).join(', ')} goal met: tighten it or pick a new corner.` : '');
   }
-  if (wc.ci < 0) return mk('none', -1, NC && DV && !NOREF ? 'No corner is slower than the reference on this lap.' : '', '', '');
+  if (wc.ci < 0) return mk('none', -1, NC && DV && !NOREF ? `No corner is slower than the reference on ${THISLAP()}.` : '', '', '');
   const ci = wc.ci, kc = wc.kinkCi, ad = adviceFor(ci), ns = PLAN ? PLAN.sessions_considered || 1 : 1, f = wc.f, loss = f ? (f.loss != null ? f.loss : f.mean_loss) : 0;
   let why;
   const cell = (lab, val, sub, first) => `<div><small>${esc(lab)}${first ? ' · next step' : ''}</small><b>${val}</b><span>${sub}</span></div>`;
-  const cmpRows = [wc.src === 'pattern' ? cell(cLab(kc), `${loss.toFixed(2)} s`, `on a typical lap, last ${ns} session${ns > 1 ? 's' : ''}${PLAN.is_hint ? ' (early hint)' : ''}`, true) : cell(cLab(kc), sdur(DV.cm[kc].sloss), 'on this lap only', true)];
-  if (wc.pair >= 0 && wc.pair !== kc) cmpRows.push(cell(cLab(wc.pair), sdur(DV.cm[wc.pair].sloss), 'on this lap only', false));
+  const cmpRows = [wc.src === 'pattern' ? cell(cLab(kc), `${loss.toFixed(2)} s`, `on a typical lap, last ${ns} session${ns > 1 ? 's' : ''}${PLAN.is_hint ? ' (early hint)' : ''}`, true) : cell(cLab(kc), sdur(DV.cm[kc].sloss), ONLAP(), true)];
+  if (wc.pair >= 0 && wc.pair !== kc) cmpRows.push(cell(cLab(wc.pair), sdur(DV.cm[wc.pair].sloss), ONLAP(), false));
   why = `<div class="swc"><small>Why this corner</small><div class="swcr">${cmpRows.join('')}</div></div>` + (kc !== ci ? `<p class="sl">${esc(cLab(kc))} is a flat-out kink: the time is lost on the straight after it, which is the exit of ${esc(cLab(ci))}.</p>` : '') + (ad && ad.why ? `<p class="sl sdim">${esc(ad.why)}</p>` : '');
   const setg = `<button class="btn sgo" type="button" data-setgoal="${ci}">Set as goal</button>`;
   return mk(wc.src === 'pattern' ? 'plan' : 'corner', ci, ad ? ad.instr : `${cHead(ci)}: no clear cause, the loss is spread out.`, why,
@@ -1714,7 +1746,7 @@ function sumWhereHTML() {
   if (!NC || !DV) return '<p class="sl sdim">No corner definitions for this track, so no corner breakdown.</p>';
   const ref = INFO[B], virt = !!ref.virtual;
   if (NOREF) return fvtSummaryHTML();
-  let h = `<p class="sl sdim">This lap compared with <span class="cr">${esc(tagOf(B))} · ${fmt(INFO[B].time)}</span>${INFO[B].virtual ? ' (a made-up lap of your best pieces)' : ''}. Change it in the box at the top.</p>${fuelNote() ? `<p class="sl">${fuelNote()}</p>` : ''}`;
+  let h = `<p class="sl sdim">${THISLAP(1)} compared with <span class="cr">${esc(tagOf(B))} · ${fmt(INFO[B].time)}</span>${INFO[B].virtual ? ' (a made-up lap of your best pieces)' : ''}. Change it in the box at the top.</p>${fuelNote() ? `<p class="sl">${fuelNote()}</p>` : ''}`;
   const top = RANK.filter(ci => DV.cm[ci].sloss > 0.02).slice(0, 2), wcn = workCorner();
   [wcn.kinkCi, wcn.ci].forEach(c => { if (c >= 0 && !top.includes(c) && top.length < 3) top.push(c); });   // the Next-step corner is always in this list, so the two panels visibly connect
   if (!top.length) h += `<p class="sl"><b class="cg">Faster than the reference in every corner.</b> ${PICKS.some(q => INFO[q.i].time < INFO[A].time - 0.01) ? 'Pick a faster lap in the orange box at the top to find more time.' : 'This is your best so far.'}</p>`;
@@ -1753,7 +1785,7 @@ function sumGoalHTML() {
       ${all ? `<p class="sl sdim sall dx">${esc(all)}</p>` : ''}
       <div class="sgos">${g.id ? `<button class="btn sgo" type="button" data-gedit="${esc(g.id)}" title="Change the brake point, apex speed or throttle target of this goal">Edit target</button>` : ''}${sgo('corners', 'Lap by lap in Corners', r.ci)}</div></div>`;
   }).join('') + '</div>';
-  const w = workOn(), ci = w.ci, why = ci < 0 ? '' : w.kind === 'plan' ? 'it is the corner that keeps costing you time over your recent sessions' : w.kind === 'consist' ? 'it varies the most from lap to lap' : 'it is the biggest loss on this lap';
+  const w = workOn(), ci = w.ci, why = ci < 0 ? '' : w.kind === 'plan' ? 'it is the corner that keeps costing you time over your recent sessions' : w.kind === 'consist' ? 'it varies the most from lap to lap' : 'it is the biggest loss on ' + THISLAP();
   return `<p class="sl">No goal for the ${esc(shortCar(M.car))} here yet.</p><p class="sl sdim">A goal is one corner with a brake point, minimum speed or throttle point to hit lap after lap.</p>`
     + (ci >= 0 ? `<p class="sl"><b>Suggested corner:</b> ${w.head}, the same corner as the Next step: ${why}. Open it in Corners and press <b>Set as goal</b>.</p>` : '')
     + `<div class="sgos">${sgo('corners', ci >= 0 ? 'Set a goal for ' + esc(cLab(ci)) : 'Corners', ci >= 0 ? ci : null)}</div>` + statusHTML();
@@ -1761,7 +1793,7 @@ function sumGoalHTML() {
 defSheet('summary', 'Summary', () =>
   PNL('stiles', 'stiles', 'Session at a glance', {body: '<div id="sumTiles"></div>'}) +
   PNL('slap', 'slap', 'Next step', {body: '<div id="sumLap" class="sbody"></div>'}) +
-  PNL('swhere', 'swhere', 'Where the time is · this lap only', {body: '<div id="sumWhere" class="sbody"></div>'}) +
+  PNL('swhere', 'swhere', 'Where the time is', {body: '<div id="sumWhere" class="sbody"></div>'}) +
   PNL('scons', 'scons', 'Consistency', {body: '<div id="sumCons" class="sbody"></div>'}) +
   PNL('sgoal', 'sgoal', 'Goals', {body: '<div id="sumGoal" class="sbody"></div>'}), {
     init() {
@@ -1838,7 +1870,7 @@ function bindMapClick(gd) {
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
     if (!gd._fullLayout || !DV) return;
     const p = mapToData(gd, e);
-    for (let i = 0; i < NC; i++) { const q = CXY[i]; if (q.x != null && Math.hypot(q.x - p.x, q.y - p.y) < 14 * p.scale) { selectCorner(i); return; } }
+    for (let i = 0; i < NC; i++) { const q = CXY[i]; if (q.x != null && Math.hypot(q.x - p.x, q.y - p.y) < 14 * p.scale) { clickCorner(i, e); return; } }
     const a = S[A]; let best = 1e18, bk = -1;
     for (let k = 0; k < DV.n; k++) { if (a.x[k] == null) continue; const d = (a.x[k] - p.x) ** 2 + (a.y[k] - p.y) ** 2; if (d < best) { best = d; bk = k; } }
     if (bk >= 0) setCursor(bk * STEP);
@@ -1848,7 +1880,7 @@ function curMarkers(gd) {
   const c = cursorXY(cursorD), ix = gd._ix; if (!ix || ix.curA == null) return;
   Plotly.restyle(gd, {x: [[c.bx], [c.ax]], y: [[c.by], [c.ay]]}, [ix.curB, ix.curA]);
   if (gd.id === 'cmapg') {   // corner view: hide the cursor when it is outside the selected corner
-    const w = cornerWin(selC), inside = cursorD >= w.win0 * STEP && cursorD <= w.win1 * STEP;
+    const w = selWin(), inside = cursorD >= w.win0 * STEP && cursorD <= w.win1 * STEP;
     Plotly.restyle(gd, {visible: inside}, [ix.curB, ix.curA]);
   }
 }
@@ -1866,7 +1898,7 @@ defSheet('driver', 'Driver', () =>
     init() {
       this.syncAside(); this.cornTable();
       $('pb-dside').addEventListener('click', e => { const m = e.target.closest('.mom'); if (m) selectMoment(+m.dataset.mi, +m.dataset.mk); });
-      $('pb-corn').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c); });
+      $('pb-corn').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) clickCorner(+r.dataset.c, e); });
       $('dlaps').addEventListener('click', e => { const r = e.target.closest('.lap'); if (!r) return; pick(e.shiftKey || e.altKey || e.target.closest('.rb') ? 'B' : 'A', +r.dataset.i); });
       $('drefs').addEventListener('click', e => { if (e.target.closest('#drMore')) { DRALL = !DRALL; try { localStorage.setItem('ibt-all-refs', DRALL ? '1' : '0'); } catch (x) {} this.syncAside(); return; } const r = e.target.closest('.ref2'); if (r) pick(e.shiftKey ? 'A' : 'B', +r.dataset.i); });
       $('gnBtn').addEventListener('click', () => { GNORM = !GNORM; try { localStorage.setItem('ibt-gear-norm', GNORM ? '1' : '0'); } catch (e) {} refreshPair(); });
@@ -1895,7 +1927,7 @@ defSheet('driver', 'Driver', () =>
         <div class="secs">${(l.sectors || []).map((v, s) => `<span title="S${s + 1} ${v != null ? v.toFixed(3) : '–'}" style="background:${l.valid ? scol(v, s) : '#2a303b'};height:${l.valid ? (scol(v, s) === 'var(--best)' ? 9 : scol(v, s) === 'var(--gain)' ? 6 : 3) : 3}px"></span>`).join('')}</div>
         ${l.valid && !isClean(l) ? '<div class="fl" title="More than 5 % slower than your best lap: left out of averages, spreads and focus corners">slow lap · not used for averages</div>' : ''}${(l.flags || []).length ? `<div class="fl">${l.flags.map(esc).join(' · ')}</div>` : ''}${l.shift_summary ? `<div class="fl2" title="Upshifts: median RPM · early / late against the best upshift rpm measured from your full-throttle data (Technique sheet); the shift light where there is not enough data">upshifts at ${l.shift_summary.up_rpm_median != null ? l.shift_summary.up_rpm_median : '–'} rpm ·<span class="${l.shift_summary.up_early ? 'w' : ''}">${l.shift_summary.up_early == null ? '–' : l.shift_summary.up_early} early</span> · <span class="${l.shift_summary.up_late ? 'w' : ''}">${l.shift_summary.up_late == null ? '–' : l.shift_summary.up_late} late</span>${l.moments_count ? ` · <span class="w">${l.moments_count} moment${l.moments_count > 1 ? 's' : ''}</span>` : ''}</div>` : ''}</div>`).join('');
       const g = i => { const d = INFO[A].time - INFO[i].time; return `<span class="g ${d < 0 ? 'p' : ''}" title="Your selected lap (You) compared with this lap: + = you are slower">${Math.abs(d) < 0.0005 ? 'same' : 'you ' + (d > 0 ? '+' : '−') + Math.abs(d).toFixed(3) + ' s'}</span>`; };
-      const rlAll = refIdx.concat([A, B].filter((i, q, arr) => INFO[i].src === 'xs' && arr.indexOf(i) === q)), key = refKey(rlAll);
+      const rlAll = refIdx.concat([A, B].filter((i, q, arr) => ['xs', 'norm'].includes(INFO[i].src) && arr.indexOf(i) === q)), key = refKey(rlAll);
       const rl = DRALL ? rlAll : rlAll.filter(i => key.has(i) || i === A || i === B), more = rlAll.length - rl.length;
       $('drefs').innerHTML = (rl.length ? rl.map(i => `<div class="ref2 ${i === B ? 'sel' : ''} ${i === A ? 'you' : ''}" data-i="${i}" title="Click: set Reference · Shift-click: set You${INFO[i].virtual ? '\n' + esc(segSources(i)) : ''}"><span class="tagc">${esc(INFO[i].virtual ? vlabel(i) : INFO[i].src === 'xs' ? 'Other session' : tagOf(i))}</span><span></span><b>${fmt(INFO[i].time)}</b>${g(i)}<em>${esc(INFO[i].driver)} · ${esc(shortCar(INFO[i].car))} · ${esc(dShort(INFO[i].date))}${fuelTag(i)}${INFO[i].src === 'xs' ? ' · lap ' + esc(INFO[i].lap) : ''}${INFO[i].kind !== 'other' && INFO[i].car !== M.car && INFO[i].car_class && M.car_class && INFO[i].car_class !== M.car_class ? ` · <span class="w" title="Different car class: for interest only, not a target">${esc(INFO[i].car_class)}, other class</span>` : ''}</em></div>`).join('')
         : '<div class="mut" style="font-size:14px">No reference laps from other sessions yet.</div>')
@@ -1909,7 +1941,7 @@ defSheet('driver', 'Driver', () =>
       if (!this.built || !DV) return;
       if (SAMEPAIR()) {   // All my laps, looking at the fastest lap: its numbers in track order, and how much quicker it is than your typical lap
         let t = '<table class="tbl"><thead><tr><th class="l">Corner</th><th class="l" title="Segment time of your fastest lap against the median of your other clean laps">Fastest vs typical</th><th>Brake point m</th><th>Min speed km/h</th><th>Gear at apex</th><th title="Speed 100 m after the apex">Exit speed km/h</th><th title="Seconds from the apex until full throttle">Apex to full throttle s</th></tr></thead><tbody>';
-        C.forEach((c, ci) => { const m = DV.cm[ci]; t += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b>${focBadge(ci)} <span class="dim">${Math.round(c.apex_m)} m</span></td><td class="l">${(g => g == null ? '<span class="dim">–</span>' : Math.abs(g) < 0.005 ? 'same' : `<span class="${g > 0 ? 'cg' : 'cl'}">${Math.abs(g).toFixed(2)} s ${g > 0 ? 'faster' : 'slower'}</span>`)(fastGain(ci))}</td><td>${m.PA.kink ? '<span class="dim">no braking</span>' : Math.round(m.PA.kb * STEP)}</td><td class="cy">${n1(m.minA)}</td><td>${m.PA.gear == null ? '–' : m.PA.gear}</td><td>${n1(m.exA)}</td><td>${m.thrA.toFixed(2)}</td></tr>`; });
+        C.forEach((c, ci) => { const m = DV.cm[ci]; t += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b>${focBadge(ci)} <span class="dim">${Math.round(c.apex_m)} m</span></td><td class="l">${(g => g == null ? '<span class="dim">–</span>' : Math.abs(g) < 0.005 ? 'same' : `<span class="${g > 0 ? 'cg' : 'cl'}">${Math.abs(g).toFixed(2)} s ${g > 0 ? 'faster' : 'slower'}</span>`)(fastGain(ci))}</td><td>${m.PA.kink ? '<span class="dim">no braking</span>' : Math.round(m.PA.kb * STEP)}</td><td class="cy">${n1(m.minA)}</td><td>${m.PA.gear == null ? '–' : m.PA.gear}</td><td>${n1(m.exA)}</td><td>${m.thrA.toFixed(2)}</td></tr>`; });
         $('ctbl').innerHTML = t + '</tbody></table>';
         return;
       }
@@ -1917,13 +1949,13 @@ defSheet('driver', 'Driver', () =>
       let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th class="l">Time vs ref</th><th>Brake point</th><th>Min speed km/h (you / ref)</th><th title="Both the same gear, or you / reference in bold when they differ">Gear at apex (you / ref)</th><th class="dx" title="Speed 100 m after the apex, you compared with the reference">Exit speed vs ref</th><th class="dx" title="Seconds from the apex until full throttle (you / ref)">Apex to full throttle s (you / ref)</th><th class="l dx">What changed</th></tr></thead><tbody>';
       for (const ci of RANK) {
         const m = cm[ci], bd = m.bd, ed = m.exA - m.exB;
-        h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)} <span class="dim">${Math.round(C[ci].apex_m)} m</span></td>
+        h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)} <span class="dim">${Math.round(C[ci].apex_m)} m</span></td>
         <td class="l ${m.sloss > 0 ? 'cl' : 'cg'}" style="width:190px">${vsRef(m.sloss)}<span class="bar" style="width:${Math.abs(m.sloss) / maxL * 80}px;background:${m.sloss > 0 ? 'var(--loss)' : 'var(--gain)'}"></span></td>
         <td>${bdText(m, 1, 2)}</td>
         <td><span class="cy">${n1(m.minA)}</span> / <span class="cr">${n1(m.minB)}</span></td><td>${gearPair(m)}</td><td class="dx ${ed < 0 ? 'cl' : 'cg'}">${sgn(ed, 1)} km/h ${ed < 0 ? 'slower' : 'faster'}</td>
         <td class="dx"><span class="cy">${m.thrA.toFixed(2)}</span> / <span class="cr" ${m.thrB == null ? 'title="The reference has no pedal data (another driver, recorded live: speed only)"' : ''}>${m.thrB == null ? 'no data' : m.thrB.toFixed(2)}</span></td><td class="l ins dx">${insight(m)}</td></tr>`;
       }
-      $('ctbl').innerHTML = (fuelNote() ? `<div class="hint" style="padding:8px 12px 4px">${fuelNote()}</div>` : '') + h + '</tbody></table>';
+      $('ctbl').innerHTML = (GRP ? `<div class="hint" style="padding:8px 12px 4px">${grpLine()}</div>` : '') + (fuelNote() ? `<div class="hint" style="padding:8px 12px 4px">${fuelNote()}</div>` : '') + h + '</tbody></table>';
     }
   });
 // main references: your PB, your all-time optimal, and every other driver's best in this car (your brother); the rest behind a button
@@ -1933,7 +1965,7 @@ function refKey(list) {
   for (const i of list) {
     const r = INFO[i]; if (r.car !== M.car) continue;
     if (r.virtual) { if (r.kind === 'alltime' && r.driver === M.driver) key.add(i); continue; }
-    if (r.src === 'xs') continue;
+    if (r.src === 'xs' || r.src === 'norm') continue;
     if (best[r.driver] == null || r.time < INFO[best[r.driver]].time) best[r.driver] = i;
   }
   Object.values(best).forEach(i => key.add(i));
@@ -1996,14 +2028,18 @@ let GEARTX = -1;
 let GNORM = true; try { GNORM = localStorage.getItem('ibt-gear-norm') !== '0'; } catch (e) {}
 const GN = {};   // session slug -> {g, n} | null (too few laps) | undefined (not loaded yet)
 const GN_MIN = 3;   // clean laps needed to call something normal
+const midGear = a => { const m = median(a.filter(v => v > 0)); return m == null ? null : Math.floor(m + 0.5); };   // 2.5 becomes 3
+function typGear(list) {   // the usual gear at every point (recipe: typical.py); a shift (0) counts as the gear before it
+  const n = Math.min(...list.map(g => g.length)), f = list.map(g => { let p = 0; return g.slice(0, n).map(v => v > 0 ? p = v : p); });
+  return Array.from({length: n}, (_, k) => midGear(f.map(g => g[k])) || 0);
+}
 function commonGear(list) {
   if (list.length < GN_MIN) return null;
-  const n = Math.min(...list.map(g => g.length)), g = new Array(n);
-  for (let k = 0; k < n; k++) { const v = list.map(q => q[k]).filter(x => x > 0).sort((a, b) => a - b); g[k] = v.length ? v[v.length >> 1] : 0; }   // the middle value: always a gear really used, and no jumps when few laps differ
-  return {g, n: list.length, list};
+  return {g: typGear(list), n: list.length, list};
 }
 function normGear(i) {   // {g, n, list} of lap i's session, or null
   const l = INFO[i]; if (!l || l.virtual || noPedals(i)) return null;
+  if (l.src === 'norm') return GN[i] || null;   // already the middle gear of its laps
   const slug = l.src === 'session' ? D.slug : l.slug || l.session_slug; if (!slug) return null;
   if (slug in GN) return GN[slug];
   if (slug === D.slug) return GN[slug] = commonGear(CLEANI.map(q => S[q].gear).filter(Boolean));
@@ -2063,13 +2099,13 @@ reg('traces', 'driver', gd => {
     yTop -= h + gap;
   });
   lay.xaxis = Object.assign({}, AX, {anchor: 'y' + (rows.length > 1 ? rows.length : ''), range: [x0, x1], title: ttl('Distance (m)', 4), fixedrange: MOBILE});
-  C.forEach((c, i) => lay.annotations.push({xref: 'x', yref: 'paper', x: c.apex_m, y: 1, yanchor: 'bottom', yshift: 1, text: c.label, showarrow: false, font: {size: 11, color: i === selC ? '#ff8a95' : MUT}}));
+  C.forEach((c, i) => lay.annotations.push({xref: 'x', yref: 'paper', x: c.apex_m, y: 1, yanchor: 'bottom', yshift: 1, text: c.label, showarrow: false, font: {size: 11, color: inSel(i) ? '#ff8a95' : MUT}}));
   SECS.slice(1).forEach(s => { lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: s.r[0], x1: s.r[0], y0: 0, y1: 1, line: {color: '#2c333f', width: 1, dash: 'dot'}}); lay.annotations.push({xref: 'x', yref: 'paper', x: s.r[0], y: 1, yanchor: 'bottom', xanchor: 'left', xshift: 3, yshift: 14, text: s.label, showarrow: false, font: {size: 10, color: '#5d6575'}}); });
   const stI = [B, A].find(i => INFO[i].virtual);
   if (stI != null) C.slice(0, -1).forEach((c, j) => { const dv = (INFO[stI].stitched.boundary_dv_kmh || [])[j], big = dv != null && Math.abs(dv) > 3; lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: c.seg_end_m, x1: c.seg_end_m, y0: 0, y1: 1, line: {color: big ? '#ff4d5e' : '#3a414d', width: 1, dash: 'dot'}}); });
   SHAPEBASE = lay.shapes.length;
   const m = NC ? DV.cm[selC] : null;
-  lay.shapes.push({type: 'rect', xref: 'x', yref: 'paper', x0: m ? C[selC].seg_start_m : 0, x1: m ? C[selC].seg_end_m : 0, y0: 0, y1: 1, fillcolor: 'rgba(255,77,94,.06)', line: {width: 0}, layer: 'below'});
+  lay.shapes.push({type: 'rect', xref: 'x', yref: 'paper', x0: m ? selSeg()[0] : 0, x1: m ? selSeg()[1] : 0, y0: 0, y1: 1, fillcolor: 'rgba(255,77,94,.06)', line: {width: 0}, layer: 'below'});
   const gi = rows.findIndex(r => r.key === 'gear'), ri = rows.findIndex(r => r.key === 'rpm');
   if (ri >= 0 && M.shift_rpm) lay.shapes.push({type: 'rect', xref: 'paper', yref: 'y' + (ri + 1), x0: 0, x1: 1, y0: M.shift_rpm, y1: M.shift_blink_rpm || M.redline_rpm || M.shift_rpm + 500, fillcolor: 'rgba(245,208,32,.12)', line: {width: 0}, layer: 'below'});
   if (MOM && MOM.i === A && momentsOf(A)[MOM.k]) {
@@ -2126,8 +2162,8 @@ reg('traces', 'driver', gd => {
   },
   onCorner(gd) {
     if (!gd._fullLayout || !NC) return;
-    const u = {}; u[`shapes[${SHAPEBASE}].x0`] = C[selC].seg_start_m; u[`shapes[${SHAPEBASE}].x1`] = C[selC].seg_end_m;
-    C.forEach((c, i) => { u[`annotations[${i}].font.color`] = i === selC ? '#ff8a95' : MUT; });
+    const u = {}; u[`shapes[${SHAPEBASE}].x0`] = selSeg()[0]; u[`shapes[${SHAPEBASE}].x1`] = selSeg()[1];
+    C.forEach((c, i) => { u[`annotations[${i}].font.color`] = inSel(i) ? '#ff8a95' : MUT; });
     Plotly.relayout(gd, u);
   }
 });
@@ -2148,7 +2184,7 @@ function mapTraces(gd, full) {
   add('ref', {x: b.x, y: b.y, mode: 'lines', line: {color: MAPMODE === 'laps' ? CB : 'rgba(255,255,255,.55)', width: full ? (MAPMODE === 'laps' ? 2 : 1) : 1}});
   add('you', youTrace(a, full ? 4.2 : 3));
   add('corn', {x: CXY.map(q => q.x), y: CXY.map(q => q.y), mode: full ? 'markers+text' : 'markers', text: C.map(c => c.label), textposition: 'top center', textfont: {size: full ? 11 : 9, color: '#c9ced8'},
-    marker: {size: full ? 7 : 4, color: C.map((c, i) => i === selC ? LOSS : '#0a0c10'), line: {color: C.map((c, i) => i === selC ? LOSS : MUT), width: 1.5}}});
+    marker: {size: full ? 7 : 4, color: C.map((c, i) => inSel(i) ? LOSS : '#0a0c10'), line: {color: C.map((c, i) => inSel(i) ? LOSS : MUT), width: 1.5}}});
   const c = cursorXY(cursorD);
   add('curB', {x: [c.bx], y: [c.by], mode: 'markers', marker: {size: full ? 11 : 8, color: CB, line: {color: '#fff', width: 1.5}}});
   add('curA', {x: [c.ax], y: [c.ay], mode: 'markers', marker: {size: full ? 15 : 11, color: 'rgba(0,0,0,0)', line: {color: CA, width: 3}}});
@@ -2176,7 +2212,7 @@ function mapRender(full, cfg) {
 const MAPHOOKS = {
   onCursor: curMarkers, onResize: mapRefit,
   onRange(gd) { if (!gd._fullLayout) return; const h = hlXY(); Plotly.restyle(gd, {x: [h.x], y: [h.y]}, [gd._ix.hl]); const [bb, pad] = xrangeBB(); mapFit(gd, bb, pad); },
-  onCorner(gd) { if (!gd._fullLayout) return; Plotly.restyle(gd, {'marker.color': [C.map((c, i) => i === selC ? LOSS : '#0a0c10')], 'marker.line.color': [C.map((c, i) => i === selC ? LOSS : MUT)]}, [gd._ix.corn]); }
+  onCorner(gd) { if (!gd._fullLayout) return; Plotly.restyle(gd, {'marker.color': [C.map((c, i) => inSel(i) ? LOSS : '#0a0c10')], 'marker.line.color': [C.map((c, i) => inSel(i) ? LOSS : MUT)]}, [gd._ix.corn]); }
 };
 reg('map', 'driver', mapRender(true, Object.assign({}, CFGS, {scrollZoom: !MOBILE})), {
   geo: true, bind(gd) { bindMapClick(gd); gd.on('plotly_relayout', ev => { if (ev['xaxis.range[0]'] !== undefined) gd._mv = {xr: [ev['xaxis.range[0]'], ev['xaxis.range[1]']], yr: [ev['yaxis.range[0]'], ev['yaxis.range[1]']]}; }); },
@@ -2197,7 +2233,7 @@ reg('rdelta', 'rail', gd => {
 function clistHTML(subFn, valFn, barFn, cls, neutral) {
   const ranked = cls || RANK, mx = Math.max(0.001, ...ranked.map(ci => Math.abs(barFn(ci))));
   return `<div class="clist">` + ranked.map(ci => { const v = barFn(ci);
-    return `<div class="ci ${ci === selC ? 'on' : ''}" data-c="${ci}"${C[ci].name ? ` title="${esc(C[ci].name)}"` : ''}><b>${esc(C[ci].label)}${focBadge(ci)}</b><span class="m">${subFn(ci)}</span>${valFn(ci)}<span class="tr"><span style="width:${Math.abs(v) / mx * 100}%;background:${neutral ? '#5b6474' : v > 0 ? 'var(--loss)' : 'var(--gain)'}"></span></span></div>`; }).join('') + '</div>';
+    return `<div class="ci ${inSel(ci) ? 'on' : ''}" data-c="${ci}"${C[ci].name ? ` title="${esc(C[ci].name)}"` : ''}><b>${esc(C[ci].label)}${focBadge(ci)}</b><span class="m">${subFn(ci)}</span>${valFn(ci)}<span class="tr"><span style="width:${Math.abs(v) / mx * 100}%;background:${neutral ? '#5b6474' : v > 0 ? 'var(--loss)' : 'var(--gain)'}"></span></span></div>`; }).join('') + '</div>';
 }
 let SHOWMARK = true;
 
@@ -2304,6 +2340,34 @@ function focusHTML() {
   return h + `<a class="btn" href="${PLAN_URL}" style="display:inline-block;margin-top:6px;text-decoration:none">Practice plan →</a>`;
 }
 
+// ---------------------------------------------------------------- several corners as one section
+const secTime = i => grpList().reduce((s, ci) => s + segTime(i, ci), 0);
+const grpSum = () => grpList().reduce((s, ci) => s + DV.cm[ci].sloss, 0);
+const grpLine = () => `<b>${esc(selLabel())} as one section:</b> ${SAMEPAIR() ? `${secTime(A).toFixed(2)} s` : `<span class="${grpSum() > 0 ? 'cl' : 'cg'}">${vsRef(grpSum())}</span>`}`;
+function grpStory() {   // does one corner pay for another? Only said when a clear gain and a clear loss (0.03 s) sit in this section
+  const cm = DV.cm, l = grpList(), sum = grpSum(), s2 = v => Math.abs(v).toFixed(2) + ' s', who = l.slice().sort((p, q) => cm[q].sloss - cm[p].sloss);
+  const lose = who[0], gain = who[who.length - 1], a = esc(cLab(gain)), b = esc(cLab(lose));
+  if (!(cm[lose].sloss > 0.03 && cm[gain].sloss < -0.03)) return cm[lose].sloss > 0.03 && sum > 0 ? `The biggest loss is in <b>${b}</b> (${s2(cm[lose].sloss)}).` : cm[gain].sloss < -0.03 && sum < 0 ? `The biggest gain is in <b>${a}</b> (${s2(cm[gain].sloss)}).` : 'No single corner stands out.';
+  const net = Math.abs(sum) < 0.03 ? 'Over the section it evens out.' : sum > 0 ? `Over the section you still lose ${s2(sum)}.` : `Over the section you still gain ${s2(sum)}.`;
+  return `You gain ${s2(cm[gain].sloss)} in <b>${a}</b> and lose ${s2(cm[lose].sloss)} in <b>${b}</b>. ${net}` + (gain < lose && sum > 0.03 ? ` Your speed through ${a} may be what costs you in ${b}: try a slower, tidier ${a}.` : lose < gain && sum < -0.03 ? ` Giving up time in ${b} may be what sets up ${a}.` : '');
+}
+function grpHTML() {
+  const cm = DV.cm, l = grpList(), a = S[A], b = S[B], [k0, k1] = selK(), same = SAMEPAIR(), cy = v => `<span class="cy">${v}</span>`, cr = v => `<span class="cr">${v}</span>`, pr = (x, y) => same ? cy(x) : `${cy(x)} / ${cr(y)}`;
+  let h = `<div style="display:flex;align-items:baseline;justify-content:space-between"><span class="mut" style="font-size:14px">${same ? 'Time through the section' : 'The whole section vs ref'}</span><span class="big ${same ? '' : grpSum() > 0 ? 'cl' : 'cg'}">${same ? secTime(A).toFixed(3) + ' s' : vsRef(grpSum())}</span></div>`;
+  if (!same) h += `<p style="margin:4px 0 10px">${grpStory()}</p>`;
+  let run = 0;
+  h += `<table class="tbl"><thead><tr><th class="l">Corner</th>${same ? '<th>Time s</th>' : '<th class="l">Time vs ref</th><th title="Time vs the reference from the start of the section to the end of this corner">Running total</th>'}<th>Brake point m</th><th>Min speed km/h</th><th>Gear at apex</th></tr></thead><tbody>` + l.map(ci => { const m = cm[ci]; run += m.sloss;
+    return `<tr data-solo="${ci}" title="Click: only this corner"><td class="l"><b>${esc(C[ci].label)}</b>${C[ci].name ? ` <span class="dim">${esc(C[ci].name)}</span>` : ''}</td>${same ? `<td>${segTime(A, ci).toFixed(2)}</td>` : `<td class="l ${m.sloss > 0 ? 'cl' : 'cg'}">${vsRef(m.sloss, 2)}</td><td class="${run > 0 ? 'cl' : 'cg'}">${sgn(run, 2)} s</td>`}<td>${!m.youB && !m.refB ? '<span class="dim">no braking</span>' : pr(m.youB ? Math.round(m.PA.kb * STEP) : '–', m.refB && !m.bdNone ? Math.round(m.PB.kb * STEP) : '–')}</td><td>${pr(n1(m.minA), n1(m.minB))}</td><td>${same ? (m.PA.gear == null ? '–' : ordinal(m.PA.gear)) : gearPair(m)}</td></tr>`; }).join('') + '</tbody></table>';
+  h += `<p style="margin:10px 0">Speed into the section: ${pr(n1(a.v[k0]), n1(b.v[k0]))} km/h. Speed out of it: ${pr(n1(a.v[k1]), n1(b.v[k1]))} km/h.</p>`;
+  const cl = CLEANI.filter(i => finite(secTime(i))).sort((p, q) => secTime(p) - secTime(q));
+  if (cl.length > 1) {
+    const ideal = l.reduce((s, ci) => s + Math.min(...cl.map(i => segTime(i, ci))), 0);
+    h += `<h3 class="sm" style="margin:14px 0 4px">Every lap of this session through ${esc(selLabel())}</h3><p class="mut" style="margin:0 0 6px;font-size:14px">Your fastest clean run in one go: <b>lap ${esc(LAPS[cl[0]].lap)}, ${secTime(cl[0]).toFixed(2)} s</b>. ${secTime(cl[0]) - ideal < 0.005 ? 'It also has your best time in every one of these corners.' : `Best single corners added up: ${ideal.toFixed(2)} s, but no lap had them all together.`}</p>`
+      + lapsTableHTML(selC, [{h: 'Section s', tip: 'All selected corners together', f: secTime, dp: 2}].concat(l.map(ci => ({h: C[ci].label + ' s', f: i => segTime(i, ci), dp: 2}))));
+  }
+  return h;
+}
+
 defSheet('corners', 'Corners', () =>
   PNL('clist', 'clist', 'Corner ranking', {cls: 'side', body: '<div id="clistb"></div><h3 class="sm dx" style="margin-top:16px">Goal</h3><div id="cgoal" class="dx"></div><h3 class="sm dx" style="margin-top:16px">Focus corners</h3><div id="cfocus" class="dx"></div><h3 class="sm dx" style="margin-top:16px">Corner total</h3><div class="cond dx" id="ctot"></div>'}) +
   PNL('cmap', 'cmap', 'Corner map', {pb: 'nopad', body: CHW('cmapg') + `<div class="mapbar"><button class="pill" id="cprev"></button><span class="pill on" id="ctitle"></span><button class="pill" id="cnext"></button>${HAS_IDEAL ? '<button class="pill" id="cgeo">Geometric line</button>' : ''}<button class="pill on" id="cmark">Markers</button></div>
@@ -2313,10 +2377,10 @@ defSheet('corners', 'Corners', () =>
   PNL('ctr', 'ctr', 'Corner traces', {body: CHW('ctrg', true)}),
   {
     init() {
-      $('pb-clist').addEventListener('click', e => { const r = e.target.closest('.ci,.fcz'); if (r && +r.dataset.c >= 0) selectCorner(+r.dataset.c); });
-      $('cprev').onclick = () => selectCorner(selC - 1); $('cnext').onclick = () => selectCorner(selC + 1);
+      $('pb-clist').addEventListener('click', e => { const r = e.target.closest('.ci,.fcz'); if (r && +r.dataset.c >= 0) clickCorner(+r.dataset.c, e); });
+      $('cprev').onclick = () => selectCorner((GRP ? GRP[0] : selC) - 1); $('cnext').onclick = () => selectCorner((GRP ? GRP[1] : selC) + 1);
       $('renameBtn').onclick = () => renameEditor(selC);
-      $('cmetb').addEventListener('click', e => { const b = e.target.closest('[data-goc]'); if (b) selectCorner(+b.dataset.goc); });
+      $('cmetb').addEventListener('click', e => { const s = e.target.closest('[data-solo]'); if (s) { clickCorner(+s.dataset.solo, null, {solo: true}); return; } const b = e.target.closest('[data-goc]'); if (b) selectCorner(+b.dataset.goc); });
       $('cmark').onclick = e => { SHOWMARK = !SHOWMARK; e.target.classList.toggle('on', SHOWMARK); CH.cmapg.dirty = true; flush(); };
       if ($('cgeo')) $('cgeo').onclick = e => { SHOWGEO = !SHOWGEO; e.target.classList.toggle('on', SHOWGEO); dirty(c => c.geo); flush(); };
       this.draw();
@@ -2329,6 +2393,15 @@ defSheet('corners', 'Corners', () =>
       if (typeof goalPanel === 'function') goalPanel();
       $('clistb').innerHTML = clistHTML(ci => `apex ${Math.round(cm[ci].PA.ka * STEP)} m · min ${cm[ci].minA.toFixed(0)} km/h`, ci => `<span class="${cm[ci].sloss > 0 ? 'cl' : 'cg'}">${vsRef(cm[ci].sloss, 2)}</span>`, ci => cm[ci].sloss);
       $('ctot').innerHTML = SAMEPAIR() ? `<span>Fastest lap</span><b>${fmt(INFO[FASTEST].time)}</b><span>Typical</span><b>${OTHERS.length ? fmt(median(OTHERS.map(i => LAPS[i].time))) : '–'}</b>` : `<span>Lost in corners</span><b>+${cm.filter(m => m.sloss > 0).reduce((t, m) => t + m.sloss, 0).toFixed(3)} s</b><span>Gained in corners</span><b>−${Math.abs(cm.filter(m => m.sloss < 0).reduce((t, m) => t + m.sloss, 0)).toFixed(3)} s</b><span>Lap delta</span><b>${sgn(INFO[A].time - INFO[B].time)} s</b>`;
+      $('renameBtn').hidden = $('setGoalBtn').hidden = !!GRP;   // both belong to one corner
+      if (GRP) {
+        const [k0, k1] = selK();
+        $('cren').hidden = true; $('ctitle').textContent = selLabel();
+        $('cprev').textContent = `◀ ${C[(GRP[0] + NC - 1) % NC].label}`; $('cnext').textContent = `${C[(GRP[1] + 1) % NC].label} ▶`;
+        $('csub').textContent = `${selLabel()} · one section · ${Math.round(k0 * STEP)}–${Math.round(k1 * STEP)} m`;
+        $('cmetb').innerHTML = grpHTML();
+        return;
+      }
       const m = cm[selC], c = C[selC], PB = m.PB;
       $('ctitle').textContent = `${cTitle(c)} · ${Math.round(PB.ka * STEP)} m`;
       if ($('cren').dataset.n !== String(c.n)) $('cren').hidden = true;   // the editor belongs to one corner
@@ -2349,7 +2422,7 @@ defSheet('corners', 'Corners', () =>
   });
 
 reg('cmapg', 'corners', gd => {
-  const m = DV.cm[selC], PA = m.PA, PB = m.PB, a = S[A], b = S[B], {win0, win1} = cornerWin(selC);
+  const a = S[A], b = S[B], {win0, win1} = selWin();
   const idx = []; for (let k = win0; k <= win1; k++) idx.push(k);
   const bb = bboxOf([[idx.map(k => a.x[k]), idx.map(k => a.y[k])], [idx.map(k => b.x[k]), idx.map(k => b.y[k])]]) || FULLBOX;
   gd._bb = {bb, pad: 95}; const v = gd._mv = fitBox(gd, bb, 95);
@@ -2364,12 +2437,13 @@ reg('cmapg', 'corners', gd => {
   mt.push({x: b.x.slice(win0, win1 + 1), y: b.y.slice(win0, win1 + 1), mode: 'lines', line: {color: CB, width: 3}, hoverinfo: 'skip'}, {x: a.x.slice(win0, win1 + 1), y: a.y.slice(win0, win1 + 1), mode: 'lines', line: {color: CA, width: 3}, hoverinfo: 'skip'});
   const ANN = [], W = gd.clientWidth || 0;
   if (SHOWMARK) {
-    const mark = (P, s, col, who, side) => [[P.kb, 'circle', '#ff4d5e', `${who} brake · ${Math.round(P.kb * STEP)} m · ${s.v[P.kb].toFixed(0)} km/h`], [P.ka, 'diamond', '#e8eaef', `${who} apex · ${s.v[P.ka].toFixed(1)} km/h`], [P.kt, 'triangle-up', '#2fd27c', `${who} full throttle · ${s.v[P.kt].toFixed(0)} km/h`]].forEach(([k, sym, fill, label], i) => {
+    const mark = (P, s, col, who, side, ci) => [[P.kb, 'circle', '#ff4d5e', `${who} brake · ${Math.round(P.kb * STEP)} m · ${s.v[P.kb].toFixed(0)} km/h`], [P.ka, 'diamond', '#e8eaef', GRP ? `${s.v[P.ka].toFixed(0)} km/h` : `${who} apex · ${s.v[P.ka].toFixed(1)} km/h`], [P.kt, 'triangle-up', '#2fd27c', `${who} full throttle · ${s.v[P.kt].toFixed(0)} km/h`]].forEach(([k, sym, fill, label], i) => {
       if (s.x[k] == null) return;
       if (i === 0 && (P.kink || (!(s === S[B] && noPedals(B)) && peakBrake(s, P) < 10))) return;   // no brake marker for a lap that only lifted or did not slow down
       if (s === S[B] && noPedals(B) && i !== 1) return;   // opponent lap: speed only, so no brake / throttle markers
       mt.push({x: [s.x[k]], y: [s.y[k]], mode: 'markers', marker: {symbol: sym, size: 15, color: fill, line: {color: col, width: 3}}, hoverinfo: 'skip'});
       // keep the label inside the panel: shorten the arrow when the text would run past the edge, flip sides when there is no room at all
+      if (GRP) { if (i === 1) ANN.push({x: s.x[k], y: s.y[k], text: (side < 0 ? `<b>${esc(C[ci].label)}</b><br>` : '') + label, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: col, ax: side * 46, ay: side * 26, font: {size: 12.5, color: col}, bgcolor: 'rgba(6,7,8,.85)', borderpad: 2, xanchor: side > 0 ? 'left' : 'right'}); return; }   // a section: only the apex speeds, else the labels cover the line
       const px = W ? (s.x[k] - v.xr[0]) / (v.xr[1] - v.xr[0]) * W : 0, want = 150 + 18 * i, cut = label.lastIndexOf(' · '), two = cut > 0 ? [label.slice(0, cut), label.slice(cut + 3)] : [label];
       let sd = side, ax = want, txt = label;
       if (W) {   // single line first; two lines when neither side has room
@@ -2383,7 +2457,7 @@ reg('cmapg', 'corners', gd => {
       }
       ANN.push({x: s.x[k], y: s.y[k], text: txt, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: col, ax: sd * ax, ay: (i - 1) * (txt.includes('<br>') ? 64 : 46) + side * 14, font: {size: 12.5, color: col}, bgcolor: 'rgba(6,7,8,.85)', borderwidth: 0, borderpad: 3, xanchor: sd > 0 ? 'left' : 'right'});
     });
-    mark(PB, b, '#ffb07a', 'Ref', 1); mark(PA, a, '#8cc4ff', 'You', -1);
+    for (const ci of GRP ? grpList() : [selC]) { const m = DV.cm[ci]; mark(m.PB, b, '#ffb07a', 'Ref', 1, ci); mark(m.PA, a, '#8cc4ff', 'You', -1, ci); }
   }
   const ix = {}, c = cursorXY(cursorD), curIn = cursorD >= win0 * STEP && cursorD <= win1 * STEP;
   ix.curB = mt.length; mt.push({x: [c.bx], y: [c.by], mode: 'markers', visible: curIn, marker: {size: 12, color: CB, line: {color: '#fff', width: 1.5}}, hoverinfo: 'skip'});
@@ -2396,7 +2470,7 @@ reg('cmapg', 'corners', gd => {
 }, {geo: true, redraw: ['onCorner'], bind: bindMapClick, onCursor: curMarkers, onResize: gd => CH.cmapg.render(gd)});
 
 reg('cov', 'corners', gd => {
-  const a = S[A], b = S[B], {win0, win1} = cornerWin(selC), cmg = $('cmapg'), v = cmg._mv || {xr: [FULLBOX.x0, FULLBOX.x1], yr: [FULLBOX.y0, FULLBOX.y1]};
+  const a = S[A], b = S[B], {win0, win1} = selWin(), cmg = $('cmapg'), v = cmg._mv || {xr: [FULLBOX.x0, FULLBOX.x1], yr: [FULLBOX.y0, FULLBOX.y1]};
   const ov = surfaceTraces('#262c37', '#262c37');
   ov.push({x: b.x, y: b.y, mode: 'lines', line: {color: '#59616f', width: 1}, hoverinfo: 'skip'}, {x: a.x.slice(win0, win1 + 1), y: a.y.slice(win0, win1 + 1), mode: 'lines', line: {color: LOSS, width: 4}, hoverinfo: 'skip'},
     {x: [v.xr[0], v.xr[1], v.xr[1], v.xr[0], v.xr[0]], y: [v.yr[0], v.yr[0], v.yr[1], v.yr[1], v.yr[0]], mode: 'lines', line: {color: '#e8eaef', width: 1}, hoverinfo: 'skip'});
@@ -2404,7 +2478,7 @@ reg('cov', 'corners', gd => {
 }, {redraw: ['onCorner'], onResize: gd => CH.cov.render(gd)});
 
 function cornerTraces(gdid) {
-  const m = DV.cm[selC], PA = m.PA, PB = m.PB, a = S[A], b = S[B], {win0, win1} = cornerWin(selC), n = win1 - win0 + 1;
+  const m = DV.cm[selC], PA = m.PA, PB = m.PB, a = S[A], b = S[B], {win0, win1} = selWin(), n = win1 - win0 + 1;
   const xd = dist.slice(win0, win1 + 1), sl = arr => arr.slice(win0, win1 + 1), d0 = DV.delta[win0];
   const rs = [['Δ time s', 1], ['Speed km/h', 1.6], ['Brake %', .9], ['Throttle %', .9], [steerPct() ? 'Steering %' : 'Steering °', 1]];
   const tot = rs.reduce((s, r) => s + r[1], 0), gap = .03, use = 1 - gap * (rs.length - 1);
@@ -2419,10 +2493,11 @@ function cornerTraces(gdid) {
   tr.push({x: xd, y: dd.map(v => Math.max(v, 0)), mode: 'lines', line: {width: 0}, fill: 'tozeroy', fillcolor: 'rgba(255,77,94,.13)', hoverinfo: 'skip'}, {x: xd, y: dd.map(v => Math.min(v, 0)), mode: 'lines', line: {width: 0}, fill: 'tozeroy', fillcolor: 'rgba(47,210,124,.13)', hoverinfo: 'skip'}, {x: xd, y: dd, mode: 'lines', line: {color: '#ff6b78', width: 1.8}, hoverinfo: 'skip'});
   const sk = steerPct() ? 'strpct' : 'str';
   [['v', 'y2'], ['brk', 'y3'], ['thr', 'y4'], [sk, 'y5']].forEach(([k, ax]) => { tr.push({x: xd, y: sl(b[k]), yaxis: ax, mode: 'lines', line: {color: CB, width: 2}, hoverinfo: 'skip'}, {x: xd, y: sl(a[k]), yaxis: ax, mode: 'lines', line: {color: CA, width: 2}, hoverinfo: 'skip'}); });
-  { const stI = [B, A].find(i => INFO[i].virtual); if (stI != null) [C[selC].seg_start_m, C[selC].seg_end_m].forEach(x => lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: x, x1: x, y0: 0, y1: 1, line: {color: '#b98cff', width: 1.5, dash: 'dash'}})); }
-  [[PA, CA], [PB, CB]].forEach(([P_, c]) => [P_.kb, P_.ka, P_.kt].forEach(k => lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: dist[k], x1: dist[k], y0: 0, y1: 1, line: {color: c, width: 1, dash: 'dot'}})));
+  { const stI = [B, A].find(i => INFO[i].virtual); if (stI != null) selSeg().forEach(x => lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: x, x1: x, y0: 0, y1: 1, line: {color: '#b98cff', width: 1.5, dash: 'dash'}})); }
+  const marks = GRP ? grpList().flatMap(ci => [[DV.cm[ci].PA, CA], [DV.cm[ci].PB, CB]]) : [[PA, CA], [PB, CB]];
+  marks.forEach(([P_, c]) => [P_.kb, P_.ka, P_.kt].forEach(k => lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: dist[k], x1: dist[k], y0: 0, y1: 1, line: {color: c, width: 1, dash: 'dot'}})));
   let lastX = -1e9; const minGap = (xd[n - 1] - xd[0]) * 0.09;   // a label that would sit on the previous one is dropped (its dotted line stays)
-  [['Brake', PB.kb, 'center'], ['Apex', PB.ka, 'right'], ['Throttle', PB.kt, 'left']].filter(([, k]) => { const ok = dist[k] - lastX >= minGap; if (ok) lastX = dist[k]; return ok; }).forEach(([t, k, xa]) => lay.annotations.push({xref: 'x', yref: 'paper', x: dist[k], y: 1, yanchor: 'bottom', xanchor: xa, text: t, showarrow: false, font: {size: 10.5, color: MUT}}));
+  (GRP ? grpList().map(ci => [C[ci].label, DV.cm[ci].PB.ka, 'center']) : [['Brake', PB.kb, 'center'], ['Apex', PB.ka, 'right'], ['Throttle', PB.kt, 'left']]).filter(([, k]) => { const ok = dist[k] - lastX >= minGap; if (ok) lastX = dist[k]; return ok; }).forEach(([t, k, xa]) => lay.annotations.push({xref: 'x', yref: 'paper', x: dist[k], y: 1, yanchor: 'bottom', xanchor: xa, text: t, showarrow: false, font: {size: 10.5, color: MUT}}));
   return {tr, lay};
 }
 reg('ctrg', 'corners', gd => { const {tr, lay} = cornerTraces(); P('ctrg', tr, lay, CFG_STATIC); }, {cur: true, redraw: ['onCorner'], onResize: gd => { CH.ctrg.render(gd); }});
@@ -2448,7 +2523,7 @@ function iqHeat() {
   let h = '<table class="tbl"><thead><tr><th class="l">Corner</th>' + IQ_DEF.map(q => `<th title="${esc(q.lbl + ': ' + q.tip)}">${q.short}</th>`).join('') + '</tr></thead><tbody>';
   C.forEach((c, ci) => {
     const a = iqOf(A, ci), b = iqOf(B, ci);
-    h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + IQ_DEF.map(q => {
+    h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + IQ_DEF.map(q => {
       const x = a ? a[q.k] : null, y = b ? b[q.k] : null; if (x == null) return '<td class="dim">–</td>';
       let bg = '';
       if (y != null && Math.abs(x - y) > Math.max(1e-9, .1 * Math.max(Math.abs(x), Math.abs(y)))) { const w = (x - y) * (q.dir || 0), al = (0.06 + 0.34 * Math.min(1, Math.abs(x - y) / sc[q.k])).toFixed(2); bg = q.dir === 0 ? '' : (w > 0 ? 'GAIN' : 'LOSS'); }
@@ -2464,7 +2539,7 @@ defSheet('braking', 'Braking', () =>
   PNL('btab', 'btab', 'Braking comparison · all corners <span style="color:var(--mut);text-transform:none;letter-spacing:0;font-weight:500">&nbsp;<span class="cy">you</span> / <span class="cr">ref</span> · click a row</span>', {body: '<div id="btabb" style="padding:0 14px 8px"></div>'}) +
   PNL('biq', 'biq', 'Input quality · you / ref', {pl: '<span title="Only steering and coasting are coloured: green = better than the reference, red = worse; differences under 10 % stay uncoloured. Trail braking, release and throttle ramp are information only.">green better · red worse</span>', body: '<div id="biqb" style="padding:0 10px 8px"></div>'}),
   {
-    init() { $('sh-braking').classList.toggle('noiq', !HASIQ); $('pb-biq').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); }); $('pb-bclist').addEventListener('click', e => { const r = e.target.closest('.ci'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); }); $('pb-btab').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); }); this.draw(); },
+    init() { $('sh-braking').classList.toggle('noiq', !HASIQ); $('pb-biq').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); }); $('pb-bclist').addEventListener('click', e => { const r = e.target.closest('.ci'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); }); $('pb-btab').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); }); this.draw(); },
     redraw: ['pair', 'corner', 'open'],
     iq() { $('biqb').innerHTML = iqHeat(); },
     draw() {
@@ -2474,8 +2549,8 @@ defSheet('braking', 'Braking', () =>
       let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th>Brake point (m from the start line)</th><th>You vs reference</th><th>Speed at brake</th><th>Peak brake %</th><th>Duration s</th><th>Peak → release s</th><th title="Brake pressure still applied exactly at the apex (minimum speed point). Trail braking usually ends just before it, so 0 here is normal: see Trail braking in Input quality">Brake still on at apex %</th><th>Peak decel g</th><th>ABS % of braking</th><th>Lock-ups / wheelspin</th></tr></thead><tbody>';
       for (const ci of nat) {
         const [x, y] = st(ci), bd = DV.cm[ci].bd, f0 = v => v.toFixed(0), f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
-        if (isKink(ci)) { h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td colspan="10" class="l dim">no braking by either lap (flat or a lift only) (apex ${pr(DV.cm[ci].minA, DV.cm[ci].minB, f1)} km/h)</td></tr>`; continue; }
-        h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td>${pr(DV.cm[ci].youB ? x.kb * STEP : null, DV.cm[ci].refB ? y.kb * STEP : null, f0)}</td><td class="dim">${bdText(DV.cm[ci], 3, 2)}</td><td>${pr(x.vb, y.vb, f1)}</td><td>${pr(x.peak, y.peak, f0)}</td><td>${pr(x.dur, y.dur, f2)}</td><td>${pr(x.rel, y.rel, f2)}</td><td>${pr(x.apexBrk, y.apexBrk, f0)}</td><td>${pr(x.decel, y.decel, f2)}</td>
+        if (isKink(ci)) { h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td colspan="10" class="l dim">no braking by either lap (flat or a lift only) (apex ${pr(DV.cm[ci].minA, DV.cm[ci].minB, f1)} km/h)</td></tr>`; continue; }
+        h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td>${pr(DV.cm[ci].youB ? x.kb * STEP : null, DV.cm[ci].refB ? y.kb * STEP : null, f0)}</td><td class="dim">${bdText(DV.cm[ci], 3, 2)}</td><td>${pr(x.vb, y.vb, f1)}</td><td>${pr(x.peak, y.peak, f0)}</td><td>${pr(x.dur, y.dur, f2)}</td><td>${pr(x.rel, y.rel, f2)}</td><td>${pr(x.apexBrk, y.apexBrk, f0)}</td><td>${pr(x.decel, y.decel, f2)}</td>
           <td>${pr(x.absPct, y.absPct, f0).replace(/–/g, 'n/a')}</td><td>${pr(x.ev.length, y.ev.length, v => '' + v)}</td></tr>`;
       }
       $('btabb').innerHTML = (noPedals(B) ? '<div class="hint" style="padding:4px 0 8px">The reference is an opponent lap recorded live: speed only, so its brake values are empty and its brake point (≈) is estimated from where it slows down.</div>' : '') + h + '</tbody></table>';
@@ -2556,7 +2631,7 @@ defSheet('consist', 'Consistency', () =>
         this.draw(); dirty(c => c.sheet === 'consist'); flush(); });
       $('klapsb').addEventListener('click', e => { const r = e.target.closest('[data-i]'); if (!r) return; const i = +r.dataset.i; if (KINC.has(i)) KINC.delete(i); else KINC.add(i); this.draw(); dirty(c => c.sheet === 'consist'); flush(); });
       $('pl-kscat').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; KMODE = b.dataset.k; $('pl-kscat').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); CH.kscg.dirty = true; flush(); });
-      $('pb-kstd').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); });
+      $('pb-kstd').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); });
       this.draw();
     },
     redraw: ['pair', 'corner', 'open'],
@@ -2581,7 +2656,7 @@ defSheet('consist', 'Consistency', () =>
       const band = cv => cv == null ? '' : cv < 1 ? '' : `style="background:rgba(245,208,32,${cv < 2 ? .12 : cv < 3 ? .22 : .34})"`;
       const dm = v => v == null ? '–' : v < G2 ? `<span class="dim" title="below the ${G2} m resolution of the distance grid">&lt; ${G2}</span>` : v.toFixed(0);
       let h = `<table class="tbl"><thead><tr><th class="l">Corner</th><th class="dx" title="mean time over the selected laps">Mean s</th><th class="dx" title="median time: less affected by one odd lap">Median s</th><th title="how much the time changes from lap to lap">Spread s</th><th title="spread as % of the corner time: compare corners with this">Spread %</th><th class="dx">Best s</th><th class="dx">Worst s</th><th class="dx" title="spread of the brake point; only laps where you braked (n braking laps in brackets)">Spread brake point m</th><th class="dx">Mean apex km/h</th><th class="dx" title="spread of the lowest speed">Spread apex km/h</th><th class="dx" title="spread of the point where you are back on full throttle">Spread full throttle m</th></tr></thead><tbody>`;
-      for (const r of rows) h += `<tr ${r.ci >= 0 ? `data-c="${r.ci}"` : ''} class="${r.ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(r.lbl)}</b>${r.ci === -1 ? ' <span class="dim">sector</span>' : ''}</td><td class="dx">${fz(r.mean, 2)}</td><td class="dx">${fz(r.med, 2)}</td><td ${band(r.cv)}><b>${fz(r.sd, 2)}</b></td><td ${band(r.cv)}>${fz(r.cv, 1)}</td><td class="cb dx">${fz(r.min, 2)}</td><td class="dx">${fz(r.max, 2)}</td>`
+      for (const r of rows) h += `<tr ${r.ci >= 0 ? `data-c="${r.ci}"` : ''} class="${r.ci >= 0 && inSel(r.ci) ? 'sel' : ''}"><td class="l"><b>${esc(r.lbl)}</b>${r.ci === -1 ? ' <span class="dim">sector</span>' : ''}</td><td class="dx">${fz(r.mean, 2)}</td><td class="dx">${fz(r.med, 2)}</td><td ${band(r.cv)}><b>${fz(r.sd, 2)}</b></td><td ${band(r.cv)}>${fz(r.cv, 1)}</td><td class="cb dx">${fz(r.min, 2)}</td><td class="dx">${fz(r.max, 2)}</td>`
         + (r.ci >= 0 ? `<td class="dx">${dm(r.bsd)}${r.nb < n ? ` <span class="dim">(${r.nb})</span>` : ''}</td><td class="dx">${fz(r.vmean, 0)}</td><td class="dx">${fz(r.vsd, 1)}</td><td class="dx">${dm(r.tsd)}</td>` : '<td class="dx"></td><td class="dx"></td><td class="dx"></td><td class="dx"></td>') + '</tr>';
       const note = n < 6 ? `<div class="hint" style="padding:6px 0 0">Only ${n} lap${n === 1 ? '' : 's'}: spread numbers are rough; differences under about 0.1 s are noise.</div>` : '';
       $('kstdb').innerHTML = h + '</tbody></table>' + note + '<div class="hint" style="padding:4px 0 0">Yellow shading: spread as % of the corner time · none under 1 %, light 1–2 %, medium 2–3 %, strong over 3 %.</div>';
@@ -2628,7 +2703,7 @@ function kRange() {   // [k0, k1] grid indices of the visible distance range
 }
 function kRangeLabel() {
   if (kWhole()) return 'whole lap';
-  if (view.t === 'corner' && C[view.i]) return C[view.i].label;
+  if (view.t === 'corner' && C[view.i]) return GRP ? selLabel() : C[view.i].label;
   if (view.t === 'sec') return 'S' + (view.i + 1);
   return `${Math.round(xRange[0])}–${Math.round(xRange[1])} m`;
 }
@@ -3096,6 +3171,7 @@ function chLapNote() {   // why a lap has no channel data
   for (const [who, i] of [['You', A], ['Ref', B]]) {
     const l = INFO[i];
     if (l.virtual) out.push(`${who}: ${vlabel(i)} is a virtual lap (joined from segments): only the core channels exist.`);
+    else if (l.src === 'norm') out.push(`${who}: a normal lap has only the core channels.`);
     else if (l.src === 'xs' && !chLap(i)) out.push(`${who}: channels not available for this lap (${chXs[l.slug] ? 'the session has no channel file' : 'loading the session’s channel file…'}).`);
     else if (l.src === 'ref' && CHD.loaded && !chLap(i)) out.push(`${who}: channels not available for this lap.`);
   }
@@ -3534,7 +3610,7 @@ function tqAdvHTML() {
     const adv = tqAdvice(ci), m = DV.cm[ci], st = m.sloss > 0.02 ? cornerStory(ci) : null, ad = ci === first || st ? adviceFor(ci) : null;
     if (!adv.length && !st && !ad) { quiet.push(ci); continue; }
     const tips = adv.filter(x => !(ad && ad.cause && ad.cause.tip === x)).slice(0, st || ad ? 2 : 3);
-    h += `<div class="tqc ${ci === selC ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(cLab(ci))}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${ci === first ? '<span class="stt">start here</span>' : ''}${focBadge(ci)}<span class="${m.sloss > 0.02 ? 'cl' : m.sloss < -0.02 ? 'cg' : 'dim'}">${vsRef(m.sloss, 2)}</span></div>`
+    h += `<div class="tqc ${inSel(ci) ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(cLab(ci))}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${ci === first ? '<span class="stt">start here</span>' : ''}${focBadge(ci)}<span class="${m.sloss > 0.02 ? 'cl' : m.sloss < -0.02 ? 'cg' : 'dim'}">${vsRef(m.sloss, 2)}</span></div>`
       + (st ? `<div class="tqw">${st.where}.</div>` : '') + (ad ? (ad.do ? `<div class="tqd"><b>Change:</b> ${ad.do}.</div>` : `<div class="tqd">${ad.head}</div>`) + ad.evBlock : '')   // a plan corner has the plan's headline, not a lap-pair "do"
       + (tips.length ? `<ul class="dx">${tips.map(x => `<li>${x.t}</li>`).join('')}</ul>` : '') + '</div>';
   }
@@ -3560,7 +3636,7 @@ function fvtAdvHTML() {
   const cs = C.map((_, ci) => ci).filter(ci => finite(fastGain(ci))).sort((p, q) => fastGain(q) - fastGain(p));
   for (const ci of cs) {
     const g = fastGain(ci), d = fvtDiffs(ci).slice(0, 4);
-    h += `<div class="tqc ${ci === selC ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(C[ci].label)}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${focBadge(ci)}<span class="${g > 0.02 ? 'cg' : g < -0.02 ? 'cl' : 'dim'}">${Math.abs(g) < 0.005 ? 'same' : `${Math.abs(g).toFixed(2)} s ${g > 0 ? 'faster' : 'slower'}`}</span></div>${d.length ? `<ul>${d.map(x => `<li>${x.t}</li>`).join('')}</ul>` : ''}</div>`;
+    h += `<div class="tqc ${inSel(ci) ? 'on' : ''}" data-c="${ci}"><div class="tqt"><b>${esc(C[ci].label)}</b>${C[ci].name ? ` <span class="mut">${esc(C[ci].name)}</span>` : ''}${focBadge(ci)}<span class="${g > 0.02 ? 'cg' : g < -0.02 ? 'cl' : 'dim'}">${Math.abs(g) < 0.005 ? 'same' : `${Math.abs(g).toFixed(2)} s ${g > 0 ? 'faster' : 'slower'}`}</span></div>${d.length ? `<ul>${d.map(x => `<li>${x.t}</li>`).join('')}</ul>` : ''}</div>`;
   }
   return h;
 }
@@ -3590,13 +3666,13 @@ function tqAllHTML() {
   if (NOREF) {   // your fastest lap / your typical lap, per corner
     let t = '<table class="tbl"><thead><tr><th class="l">Corner</th>' + defs.map(q => `<th${q.tip ? ` title="${esc(q.tip)}"` : ''}>${esc(q.lbl.replace(/ \(.*\)/, ''))}${q.u && q.k !== 'gear' ? ' ' + q.u : ''}</th>`).join('') + '</tr></thead><tbody>';
     C.forEach((c, ci) => { const a = tqOf(FASTEST, ci), f = (q, v) => !finite(v) ? '–' : q.k === 'gear' ? '' + v : v.toFixed(q.dp);
-      t += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + defs.map(q => `<td><span style="color:var(--best)">${f(q, a && a[q.k])}</span> <span class="dim">/</span> <span class="mut">${f(q, typTq(ci, q.k))}</span></td>`).join('') + '</tr>'; });
+      t += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + defs.map(q => `<td><span style="color:var(--best)">${f(q, a && a[q.k])}</span> <span class="dim">/</span> <span class="mut">${f(q, typTq(ci, q.k))}</span></td>`).join('') + '</tr>'; });
     return t + '</tbody></table>';
   }
   let h = '<table class="tbl"><thead><tr><th class="l">Corner</th>' + defs.map(q => `<th${q.tip ? ` title="${esc(q.tip)}"` : ''}>${esc(q.lbl.replace(/ \(.*\)/, ''))}${q.u && q.k !== 'gear' ? ' ' + q.u : ''}</th>`).join('') + '</tr></thead><tbody>';
   C.forEach((c, ci) => {
     const a = tqOf(A, ci), b = tqOf(B, ci), f = (q, v) => v == null ? '–' : q.k === 'gear' ? '' + v : v.toFixed(q.dp);
-    h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + defs.map(q => `<td><span class="cy">${f(q, a && a[q.k])}</span> <span class="dim">/</span> <span class="cr">${f(q, b && b[q.k])}</span></td>`).join('') + '</tr>';
+    h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + defs.map(q => `<td><span class="cy">${f(q, a && a[q.k])}</span> <span class="dim">/</span> <span class="cr">${f(q, b && b[q.k])}</span></td>`).join('') + '</tr>';
   });
   return h + '</tbody></table>';
 }
@@ -3643,7 +3719,7 @@ defSheet('technique', 'Technique', () =>
   PNL('tqall', 'tall', '<span id="tqallt">All corners · <span class="cy">you</span> / <span class="cr">ref</span> · click a row</span>', {body: '<div id="tqallb" style="padding:0 10px 8px"></div>'}),
   {
     init() {
-      const pickC = e => { const r = e.target.closest('[data-c]'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); };
+      const pickC = e => { const r = e.target.closest('[data-c]'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); };
       for (const id of ['pb-tqadv', 'pb-tqall']) $(id).addEventListener('click', pickC);
       this.draw();
     },
@@ -3698,6 +3774,86 @@ async function lapIndexFor(sp) {
     return XIDX['opt|' + sp.slug] = idx;
   }
   return -1;
+}
+
+// ================================================================ normal laps: what a driver usually does, not his one best lap
+// Same recipe as typical.py (head-to-head page) and the iPhone app: change it only in all three. Always from one event: the whole race (all stints of
+// a team race) or session, or one stint of it. TRACK_REFS.sessions[].normal says which files and stints (bests.normal_sources).
+// Appended to INFO / S as src 'norm' like any other lap, with its own key points, so every sheet can compare it.
+const NIDX = {};   // 'driver|stint number' (0 = whole event) -> index in INFO / S
+const NORMSRC = (SESS.find(s => s.slug === D.slug) || {}).normal || {};
+const normDrivers = () => DRIVERS.filter(d => NORMSRC[d]);
+const normPair = () => { const ds = normDrivers(), a = ds.includes(D.me) ? D.me : ds[0], b = ds.find(d => d !== a); return a && b ? [a, b] : null; };   // you first, on every page
+const normWhole = d => { const m = sessMeta(NORMSRC[d].slugs[0]); return m && /race/i.test(m.session_type) ? 'Whole race' : 'Whole session'; };
+const mostNull = a => a.filter(finite).length * 2 < a.length;
+const medOr = a => mostNull(a) ? null : median(a.filter(finite));
+function medianRows(rows, mids) {   // [{key: number}] of the same corner on every lap -> one row of medians
+  const o = {};
+  for (const k of new Set(rows.flatMap(r => Object.keys(r)))) { const v = rows.map(r => r[k]); if (v.some(q => typeof q === 'number')) o[k] = mids.includes(k) ? midGear(v) : medOr(v); }
+  return o;
+}
+function buildNormal(laps) {   // laps = [{time, s}] -> {time, series}
+  const n = Math.min(...laps.map(l => l.s.t.length)), s = {step: STEP, track_len_m: L}, time = median(laps.map(l => l.time));
+  for (const ch of CHANNELS) {
+    if (ch === 't' || ch === 'gear' || !laps.every(l => l.s[ch])) continue;
+    const o = new Array(n); for (let k = 0; k < n; k++) o[k] = median(laps.map(l => l.s[ch][k]).filter(finite));
+    s[ch] = o;
+  }
+  if (laps.every(l => l.s.gear)) s.gear = typGear(laps.map(l => l.s.gear));
+  // clock: the median time of every 2 m piece added up, then scaled to end at the median lap time (the median of the running time would mix fast starts with slow ends)
+  const clock = [0];
+  for (let k = 1; k <= n; k++) clock.push(clock[k - 1] + (median(laps.map(l => (k < l.s.t.length ? l.s.t[k] : l.time) - l.s.t[k - 1]).filter(finite)) || 0));
+  s.t = clock.slice(0, n).map(v => v * time / clock[n]);
+  const kps = laps.map(l => l.s.kp).filter(k => k && k.length === NC);
+  if (kps.length === laps.length) s.kp = C.map((_, ci) => [0, 1, 2, 3, 4].map(q => { const v = kps.map(k => k[ci][q]); return q === 4 ? midGear(v) : medOr(v); }));
+  for (const [key, mids] of [['tq', ['gear']], ['iq', ['n']]]) {
+    const rows = laps.map(l => l.s[key]).filter(r => r && r.length === NC);
+    if (rows.length === laps.length) s[key] = C.map((_, ci) => medianRows(rows.map(r => r[ci] || {}), mids));
+  }
+  for (const ch of CHANNELS) if (s[ch]) s[ch] = s[ch].slice(0, NPT);
+  return {time, series: s};
+}
+async function normIndexFor(driver, no = 0) {   // no = stint number, 0 = whole event
+  const key = driver + '|' + no, src = NORMSRC[driver]; if (NIDX[key] != null) return NIDX[key];
+  const st = no && src ? src.stints.find(q => q.no === no) : null; if (!src || (no && !st)) return -1;
+  const slugs = st ? [st.slug] : src.slugs, laps = [];
+  await Promise.all(slugs.filter(s => s !== D.slug).map(loadSessLaps));
+  for (const slug of slugs) {
+    const own = slug === D.slug, data = own ? null : await loadSessLaps(slug); if (!own && !data) return -1;   // half of the laps would be a different "normal"
+    const ls = own ? LAPS : data.laps, best = Math.min(...ls.filter(l => l.valid && l.time > 0).map(l => l.time));
+    ls.forEach((l, k) => { if (st && (l.lap < st.a || l.lap > st.b)) return; const s = own ? S[k] : data.series[k]; if ((l.clean != null ? l.clean : l.valid && l.time > 0 && l.time <= best * CLEAN_PCT) && s && s.t) laps.push({time: l.time, s: own ? s : alias(resample(s))}); });
+  }
+  if (NIDX[key] != null) return NIDX[key];   // built by a second click meanwhile
+  if (laps.length < GN_MIN) return -1;
+  const r = buildNormal(laps), si = sessMeta(slugs[slugs.length - 1]) || {}, idx = INFO.length;
+  INFO.push({src: 'norm', id: 'normal-' + slugify(key), lap: null, flags: [], tags: [], valid: true, clean: true, time: r.time, driver, car: M.car, car_class: M.car_class,
+    session_type: si.session_type || '', date: si.date || M.date, nlaps: laps.length, stint: no, from: `${st ? `stint ${no} · ` : ''}${si.session_type || ''} ${dShort(si.date || M.date)}`, span: st ? `laps ${st.a} to ${st.b}` : '', setup: si.setup || {}, setup_name: si.setup_name || ''});
+  S.push(r.series);
+  GN[idx] = {g: r.series.gear, n: laps.length, list: laps.map(l => l.s.gear)};
+  return NIDX[key] = idx;
+}
+async function pickNormal(want, no = 0) {   // {A: driver, B: driver}: either or both
+  const got = {}; for (const w in want) { got[w] = await normIndexFor(want[w], no); if (got[w] < 0) { REF_NOTE = `The normal lap of ${want[w]} could not be loaded.`; syncHeader(); return false; } }
+  if (NOREF) applyNoref(false);
+  if (got.A != null) A = got.A;
+  pick(got.B != null ? 'B' : 'A', got.B != null ? got.B : got.A);
+  return true;
+}
+const pickNormPair = () => { const p = normPair(); return p ? pickNormal({A: p[0], B: p[1]}) : Promise.resolve(false); };
+const normWho = d => isMe(d) ? 'You' : firstName(d);
+function normHTML(which) {   // block in the You / Compared with menus
+  const ds = normDrivers(), p = normPair(); if (!ds.length) return '';
+  const cur = which === 'A' ? A : B;
+  const row = d => {
+    const src = NORMSRC[d], si = sessMeta(src.slugs[0]) || {}, b = (no, t, tip) => `<button type="button" data-nd="${esc(d)}" data-no="${no}" class="${NIDX[d + '|' + no] === cur ? 'on' : ''}" title="${esc(tip)}">${t}</button>`;
+    const away = si.ev !== (sessMeta(D.slug) || {}).ev;   // not in this event: a stand-in
+    return `<div class="dim" style="padding:4px 9px 0;font-size:12px">${isMe(d) ? 'Your normal lap' : esc(firstName(d)) + "'s normal lap"}${away ? ` (${esc(si.session_type || '')} ${esc(dShort(si.date))}, the closest in time)` : ''}</div><div class="qp">`
+      + b(0, normWhole(d), `The middle value of all clean laps ${isMe(d) ? 'you' : d} drove in this event, all stints together`)
+      + (src.stints.length > 1 || src.slugs.length > 1 ? src.stints.map(s => b(s.no, `Stint ${s.no}`, `Laps ${s.a} to ${s.b}: the middle value of ${s.n} clean laps`)).join('') : '') + '</div>';
+  };
+  return `<h4>Normal laps <span class="dim" style="text-transform:none;letter-spacing:0">(what you usually do, not one best lap)</span></h4>`
+    + (p ? `<button type="button" class="brw" data-np="1">${esc(normWho(p[0]))} vs ${esc(firstName(p[1]))} · both normal laps, ${normWhole(p[0]).toLowerCase()}</button>` : '')
+    + ds.map(row).join('');
 }
 
 const LB = {open: false, focus: 'A', q: '', same: true, exp: new Set(['g1', 'g2', 'g3']), src: new Set(), msg: '', err: '', init: false};
@@ -3926,8 +4082,8 @@ function askBuild(q, withTraces) {
   if (ASK_SCOPE === 'race') L_.push(`**Scope: the ${HAS_RACE ? 'race' : 'stint'}.** Look at pace over the laps${HAS_RACE ? ', positions and gaps against the cars around me' : ''}, fuel and tyre trends; the You / Ref pair below is my best lap against the reference, for detail.`, '');
   L_.push('## Session', mdTable(['Track', 'Car', 'Class', 'Session', 'Date', 'Driver', 'Air / track °C', 'Setup'],
     [[`${M.track}${M.track_config ? ' ' + M.track_config : ''} (${Math.round(L)} m)`, M.car, M.car_class || '', M.session_type, M.date, M.driver, `${r1(M.air_c)} / ${r1(M.track_c)}`, (typeof setupName !== 'undefined' && setupName) || '']]), '');
-  L_.push('## Comparison', `- You: ${lapName(A)}${a.virtual ? ' · VIRTUAL lap' : ''} · driver ${a.driver} · car ${a.car}`,
-    `- Ref: ${lapName(B)}${b.virtual ? ' · VIRTUAL (stitched optimal) lap' : ''} · driver ${b.driver} · car ${b.car}`,
+  L_.push('## Comparison', `- You: ${lapName(A)}${a.virtual ? ' · VIRTUAL lap' : a.src === 'norm' ? ' · median of these laps, not one real lap' : ''} · driver ${a.driver} · car ${a.car}`,
+    `- Ref: ${lapName(B)}${b.virtual ? ' · VIRTUAL (stitched optimal) lap' : b.src === 'norm' ? ' · median of these laps, not one real lap' : ''} · driver ${b.driver} · car ${b.car}`,
     ...[[A, 'You'], [B, 'Ref']].filter(([i]) => INFO[i].virtual).map(([i, w]) => `- ${w} is built from these laps (corner · driver · lap · segment time):\n` + segSources(i).split('\n').map(t => '  - ' + t).join('\n')),
     `- Lap delta You − Ref: ${sgn(a.time - b.time)} s${a.car !== b.car ? ' · DIFFERENT CARS: brake points, gears and steering are not directly comparable' : ''}`, '');
   L_.push('## Laps of this session', mdTable(['Lap', 'Time', 'Valid', 'Clean (≤105 % of best)', 'Sectors s', 'Notes'],
@@ -3956,19 +4112,19 @@ function askBuild(q, withTraces) {
   }
   const ev = eventsOf(A); if (ev.length) L_.push('## Wheel events on the You lap', ev.map(e => `- ${Math.round(e.m)} m · ${{spin: 'wheelspin (rear wheels spinning under power)', lock: 'lock-up (wheel stopped under braking)'}[e.type] || e.type} · ${e.w || ''}${e.dur_s != null ? ' · ' + r2(e.dur_s) + ' s' : ''}`).join('\n'), '');
   const mom = (S[A] && S[A].moments) || []; if (mom.length) L_.push('## Moments on the You lap (slides / spins / off-tracks)', mom.map(x => `- ${Math.round(x.m || 0)} m · ${(typeof MOMN !== 'undefined' && MOMN[x.type]) || x.type || ''} · severity ${x.severity || 1}`).join('\n'), '');
-  if (ASK_SCOPE === 'corner' && NC) { const c = C[selC], m = DV.cm[selC], k0 = Math.max(0, m.k0 - Math.round(50 / STEP)), k1 = Math.min(NPT - 1, m.k1);
-    L_.push(`## Selected corner ${c.label}: traces every ${2 * STEP} m from ${Math.round(k0 * STEP)} to ${Math.round(k1 * STEP)} m (dt_s = cumulative You − Ref)`, '```csv', askTraceCSV(k0, k1, 2 * STEP), '```', ''); }
+  if (ASK_SCOPE === 'corner' && NC) { const [s0, s1] = selK(), k0 = Math.max(0, s0 - Math.round(50 / STEP)), k1 = Math.min(NPT - 1, s1);
+    L_.push(`## Selected corner${GRP ? 's' : ''} ${selLabel()}: traces every ${2 * STEP} m from ${Math.round(k0 * STEP)} to ${Math.round(k1 * STEP)} m (dt_s = cumulative You − Ref)`, '```csv', askTraceCSV(k0, k1, 2 * STEP), '```', ''); }
   else if (withTraces) L_.push('## Whole-lap traces every 20 m (dt_s = cumulative You − Ref)', '```csv', askTraceCSV(0, NPT - 1, 20), '```', '');
   if (ASK_SCOPE === 'session') L_.push(...askSession());
   if (ASK_SCOPE === 'race') L_.push(...askRace());
-  if (ASK_SCOPE === 'corner' && NC) L_.push(`Selected corner: **${C[selC].label}**.`, '');
+  if (ASK_SCOPE === 'corner' && NC) L_.push(GRP ? `Selected corners, driven as one section: **${selLabel()}**. Over the section I am ${vsRef(grpSum()).replace(/<[^>]+>/g, '')}.` : `Selected corner: **${C[selC].label}**.`, '');
   L_.push('## My question', q || ASK_Q[0][1]);
   return L_.join('\n');
 }
 function askHTML() {
   return `<button class="gx" type="button" aria-label="Close">×</button><div style="grid-column:1/-1"><h4>Ask Claude about this lap, session or race</h4>
     <p class="dim" style="margin:0 0 10px">Packs the numbers of the current You / Ref pair (corners, laps, plan, spread), or of the whole session or race, and your question into text. Copy it and paste it into the Claude app, or download it: as a single text file (.md), or as a .zip that adds the full data as CSV and matching charts as images. Nothing is sent from here.</p>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px" id="askScope"><span class="dim" style="align-self:center">Data:</span><button class="pill ${ASK_SCOPE === 'lap' ? 'on' : ''}" type="button" data-s="lap">Whole lap</button><button class="pill ${ASK_SCOPE === 'corner' ? 'on' : ''}" type="button" data-s="corner">Selected corner ${NC ? '(' + esc(C[selC].label) + ', with traces)' : ''}</button><button class="pill ${ASK_SCOPE === 'session' ? 'on' : ''}" type="button" data-s="session" title="Every lap of this session: lap and sector trends, per-corner progress, fuel, tyres, conditions">Whole session</button>${HAS_RACE || HAS_STINT ? `<button class="pill ${ASK_SCOPE === 'race' ? 'on' : ''}" type="button" data-s="race" title="${HAS_RACE ? 'Positions, gaps and pace against the field, plus fuel-corrected stint pace' : 'Fuel-corrected lap times over the stint, tyre and fuel trends'}">${HAS_RACE ? 'Race' : 'Stint'}</button>` : ''}<label class="dim" style="align-self:center;margin-left:8px"><input type="checkbox" id="askTr"> add whole-lap traces (longer)</label></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px" id="askScope"><span class="dim" style="align-self:center">Data:</span><button class="pill ${ASK_SCOPE === 'lap' ? 'on' : ''}" type="button" data-s="lap">Whole lap</button><button class="pill ${ASK_SCOPE === 'corner' ? 'on' : ''}" type="button" data-s="corner">Selected corner${GRP ? 's' : ''} ${NC ? '(' + esc(selLabel()) + ', with traces)' : ''}</button><button class="pill ${ASK_SCOPE === 'session' ? 'on' : ''}" type="button" data-s="session" title="Every lap of this session: lap and sector trends, per-corner progress, fuel, tyres, conditions">Whole session</button>${HAS_RACE || HAS_STINT ? `<button class="pill ${ASK_SCOPE === 'race' ? 'on' : ''}" type="button" data-s="race" title="${HAS_RACE ? 'Positions, gaps and pace against the field, plus fuel-corrected stint pace' : 'Fuel-corrected lap times over the stint, tyre and fuel trends'}">${HAS_RACE ? 'Race' : 'Stint'}</button>` : ''}<label class="dim" style="align-self:center;margin-left:8px"><input type="checkbox" id="askTr"> add whole-lap traces (longer)</label></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px" id="askPre">${ASK_Q.filter(([k]) => k !== 'race' || HAS_RACE || HAS_STINT).map(([k, t]) => `<button class="pill" type="button" data-q="${k}" title="${esc(t)}">${ASK_PRE[k]}</button>`).join('')}</div>
     <textarea id="askQ" rows="3" style="width:100%;box-sizing:border-box;background:#0a0c10;color:#e8eaef;border:1px solid #2a303b;padding:8px;font:inherit">${esc(ASK_Q[0][1])}</textarea>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px" class="askbtns"><button class="btn" type="button" id="askCopy">Copy for Claude</button><button class="btn" type="button" id="askDl">Download as text file</button><button class="btn" type="button" id="askZip" title="README.md + CSV data + PNG charts in one ZIP: attach it in the Claude app">Download .zip (data + charts)</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener" style="text-decoration:none">Open claude.ai</a><span class="dim" id="askMsg"></span></div><p class="dim" style="margin:8px 0 0">Needs the Claude app or claude.ai.</p></div>`;
@@ -4051,7 +4207,7 @@ async function askCharts() {   // light, print-like charts: easier for Claude (a
   { const [d, l] = stack(0, NPT - 1, `Whole lap · ${lt}`, 1); await img('charts/01_lap_traces.png', d, l); }
   { const ks = C.map((c, ci) => ci), lay = base(560, {title: {text: 'Time lost per corner segment (You − Ref), split into entry / exit / straight', x: 0.01}, barmode: 'relative', xaxis: CAT, yaxis: Object.assign({title: {text: 'seconds (+ = You slower)'}}, AXL)});
     await img('charts/02_corner_losses.png', [['Entry (brake → apex)', 'entry', '#9467bd'], ['Exit (apex → full throttle)', 'exit', '#1f77b4'], ['Straight after', 'straight', '#7f7f7f']].map(([nm, k, col]) => ({type: 'bar', name: nm, x: ks.map(ci => C[ci].label), y: arr(ks.map(ci => DV.cm[ci][k])), marker: {color: col}})), lay); }
-  if (NC) { const c = C[selC], m = DV.cm[selC], k0 = Math.max(0, m.k0 - Math.round(50 / STEP)), k1 = Math.min(NPT - 1, m.k1); const [d, l] = stack(k0, k1, `Corner ${c.label} (${Math.round(k0 * STEP)}–${Math.round(k1 * STEP)} m) · ${lt}`, 1); await img(`charts/03_corner_${c.label}.png`, d, l); }
+  if (NC) { const [s0, s1] = selK(), k0 = Math.max(0, s0 - Math.round(50 / STEP)), k1 = Math.min(NPT - 1, s1); const [d, l] = stack(k0, k1, `Corner ${selLabel()} (${Math.round(k0 * STEP)}–${Math.round(k1 * STEP)} m) · ${lt}`, 1); await img(`charts/03_corner_${selLabel().replace('–', '-')}.png`, d, l); }
   if (S[A].x && S[A].y) { const data = [[B, '#ff7f0e', 'Ref'], [A, '#1f77b4', 'You']].filter(([i]) => S[i].x).map(([i, col, nm]) => ({x: arr(S[i].x), y: arr(S[i].y), mode: 'lines', line: {color: col, width: 2}, name: nm}));
     const sl = DV.delta.map((v, k) => k ? v - DV.delta[k - 1] : 0), loss = dist.map((_, k) => k).filter(k => sl[k] > 0.002);   // where You loses time fastest
     data.push({x: loss.map(k => S[A].x[k]), y: loss.map(k => S[A].y[k]), mode: 'markers', marker: {size: 5, color: '#d62728'}, name: 'You losing time here'});
@@ -4368,6 +4524,8 @@ if (SERVED) {
 // deep links (the viewer only passes letters / digits / hyphens): #corner-3-lap-5 (also #corner=3&lap=5), #lapA-4-lapB-2 (You = lap 4, Ref = lap 2 of THIS session; either part alone also works: #lapA-4, #lapB-2) or a worksheet name (#race)
 function parseHash() {
   let h = ''; try { h = decodeURIComponent(location.hash.replace(/^#/, '')); } catch (e) {}
+  const nm = h.match(/^normal(?:-(\d+))?$/);   // both drivers' normal laps, optionally at one corner
+  if (nm) return {normal: true, nc: nm[1] ? +nm[1] : null};
   let p = h.match(/^lapA-(\d+)(?:-lapB-(\d+))?$/);
   if (p) return {pair: [+p[1], p[2] != null ? +p[2] : null]};
   p = h.match(/^lapB-(\d+)$/);
@@ -4377,6 +4535,11 @@ function parseHash() {
 }
 function applyDeepLink(first) {
   const d = parseHash();
+  if (d.normal && first) { setTimeout(() => applyDeepLink(false)); return null; }   // the page is not built yet
+  if (d.normal) {
+    pickNormPair().then(ok => { const ci = C.findIndex(c => c.n === d.nc); if (ok && ci >= 0) { openSheet('corners'); selectCorner(ci); } });
+    return null;
+  }
   if (d.pair) {
     const ia = d.pair[0] == null ? -1 : LAPS.findIndex(l => l.lap === d.pair[0]), ib = d.pair[1] == null ? -1 : LAPS.findIndex(l => l.lap === d.pair[1]);
     if (ib >= 0 && NOREF) applyNoref(false);   // a link that names a reference lap turns the comparison back on

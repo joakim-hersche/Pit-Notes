@@ -256,10 +256,30 @@ function hook(id, name) {
   if (c.init && vis(gd)) c[name](gd); else c.dirty = true;
 }
 function setRange(r) { xRange = r; rangeApply(); }
+// several corners in a row as one section (they flow together): GRP = [first, last] or null. selC stays the corner clicked last, for the
+// sheets that explain a single corner. Shift-click a second corner, or press 'Several' and click the first and the last one.
+let GRP = null, MULTI = false, ANCHOR = -1;
+const inSel = ci => GRP ? ci >= GRP[0] && ci <= GRP[1] : ci === selC;
+const grpList = () => { const o = []; if (GRP) for (let i = GRP[0]; i <= GRP[1]; i++) o.push(i); return o; };
+const selLabel = () => GRP ? `${C[GRP[0]].label}–${C[GRP[1]].label}` : C[selC].label;
+const selSeg = () => GRP ? [C[GRP[0]].seg_start_m, C[GRP[1]].seg_end_m] : [C[selC].seg_start_m, C[selC].seg_end_m];
+const selK = () => GRP ? [DV.cm[GRP[0]].k0, DV.cm[GRP[1]].k1] : [DV.cm[selC].k0, DV.cm[selC].k1];
+const selWin = () => GRP ? {win0: cornerWin(GRP[0]).win0, win1: cornerWin(GRP[1]).win1} : cornerWin(selC);
+function clickCorner(ci, e, o) {   // a click on a corner anywhere: on its own, or extending the section
+  const add = e && e.shiftKey; if (add) { const s = getSelection(); if (s) s.removeAllRanges(); }   // shift-click also marks text
+  if (o && o.solo) { MULTI = false; selectCorner(ci, o); return; }
+  if (add && ANCHOR < 0) ANCHOR = selC;
+  if ((add || MULTI) && ANCHOR >= 0 && ANCHOR !== ci) { GRP = [Math.min(ANCHOR, ci), Math.max(ANCHOR, ci)]; selectCorner(ci, Object.assign({keep: true}, o)); return; }
+  selectCorner(ci, o); ANCHOR = ci;
+}
+function setMulti(on) {
+  MULTI = on; ANCHOR = -1;
+  if (!on && GRP) selectCorner(selC, {zoom: !!xRange}); else syncChips();
+}
 function selectCorner(ci, o = {}) {
-  ci = (ci + NC) % NC; selC = ci;
+  ci = (ci + NC) % NC; selC = ci; if (!o.keep) { GRP = null; ANCHOR = -1; }
   const m = DV.cm[ci];
-  if (o.zoom !== false) { const w = cornerWin(ci); xRange = [w.win0 * STEP, w.win1 * STEP]; view = {t: 'corner', i: ci}; }
+  if (o.zoom !== false) { const w = selWin(); xRange = [w.win0 * STEP, w.win1 * STEP]; view = {t: 'corner', i: ci}; }
   if (o.cursor !== false) cursorD = m.kc * STEP;
   syncChips();
   for (const id in CH) if (CH[id].onCorner || (CH[id].redraw && CH[id].redraw.includes('onCorner'))) hook(id, 'onCorner');
@@ -278,12 +298,14 @@ function buildChips() {
   SECS.forEach((s, i) => h += `<button class="cc sec" data-v="s${i}">${s.label}</button>`);
   h += '<span class="sep"></span>';
   C.forEach((c, i) => h += `<button class="cc ${FOC.has(c.n) ? 'foc' : ''}" data-v="c${i}" title="${esc(c.label)} · apex ${Math.round(c.apex_m)} m${FOC.has(c.n) ? ' · ' + (PLAN.is_hint ? 'hint' : 'focus') + ' corner' : ''}">${esc(c.label)}</button>`);
+  if (NC > 1) h += `<span class="sep"></span><button class="cc" data-v="multi" title="Several corners as one section, for corners that flow together: press this, then click the first and the last corner. Or hold Shift and click a second corner.">Several</button>`;
   $('cchips').innerHTML = h;
 }
 function syncChips() {
   document.querySelectorAll('#cchips .cc').forEach(b => {
     const v = b.dataset.v; let on = false;
-    if (v === 'lap') on = !xRange; else if (v[0] === 's') on = view.t === 'sec' && view.i === +v.slice(1) && !!xRange; else on = selC === +v.slice(1) && (SHEET !== 'driver' ? true : view.t === 'corner' && !!xRange);
+    if (v === 'multi') { b.classList.toggle('on', MULTI); return; }
+    if (v === 'lap') on = !xRange; else if (v[0] === 's') on = view.t === 'sec' && view.i === +v.slice(1) && !!xRange; else on = inSel(+v.slice(1)) && (SHEET !== 'driver' ? true : view.t === 'corner' && !!xRange);
     b.classList.toggle('on', on);
     if (v[0] === 'c' && DV) { const l = SAMEPAIR() ? 0 : DV.cm[+v.slice(1)].sloss; b.classList.toggle('cl', l > 0.05 && !on); b.classList.toggle('cg', l < -0.05 && !on);
       if (l > 0.05 && !on) b.dataset.m = '▲'; else if (l < -0.05 && !on) b.dataset.m = '▼'; else delete b.dataset.m;   // slower / faster by shape as well as colour
@@ -292,7 +314,8 @@ function syncChips() {
 }
 $('cchips').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v;
-  if (v === 'lap') setLap(); else if (v[0] === 's') setSector(+v.slice(1)); else selectCorner(+v.slice(1));
+  if (v === 'multi') setMulti(!MULTI);
+  else if (v === 'lap') setLap(); else if (v[0] === 's') setSector(+v.slice(1)); else clickCorner(+v.slice(1), e);
 });
 function zoomBy(f) {
   const w = xRange ? xRange[1] - xRange[0] : L, nw = w * f;
@@ -315,13 +338,14 @@ $('hmeta').title = `${M.car} · ${M.car_class || ''} · ${M.session_type}\n${M.d
 function tagOf(i) {
   const q = PICKS.find(p => p.i === i); if (q) return q.label;
   const l = INFO[i];
-  return l.virtual ? vlabel(i) : l.src === 'xs' ? 'Other session' : l.src === 'ref' ? 'Reference' : 'Session lap';
+  return l.virtual ? vlabel(i) : l.src === 'norm' ? (isMe(l.driver) ? 'My' : firstName(l.driver) + '\'s') + ' normal lap' : l.src === 'xs' ? 'Other session' : l.src === 'ref' ? 'Reference' : 'Session lap';
 }
 function refExplain(i) {   // one plain sentence: what the reference lap is
   const l = INFO[i], q = PICKS.find(p => p.i === i), k = q ? q.k : '';
   let t;
   if (l.kind === 'other') t = `Fastest lap of another car in your races (${esc(l.driver)}), recorded live. iRacing only shares speed, gear, rpm and steering of other cars: no pedals, so brake and throttle show "no data" and their brake points are estimated.`;
   else if (l.virtual) t = l.kind === 'ultimate' ? 'Not a real lap: the best piece of every corner by anyone in this car, joined together.' : 'Not a real lap: your best piece of every corner joined together. Expect to find about half of the gap.';
+  else if (l.src === 'norm') t = `Not one single lap: what ${isMe(l.driver) ? 'you' : esc(l.driver)} usually ${isMe(l.driver) ? 'do' : 'does'}, the middle value of ${l.nlaps} clean laps (${esc(l.from)}${l.span ? ', ' + l.span : ''}).`;
   else if (k === 'pb') t = 'Your fastest lap in this car on this track.';
   else if (k.startsWith('pb:')) t = `${esc(l.driver)}'s fastest lap in this car on this track.`;
   else if (l.src === 'session') t = `Lap ${esc(l.lap)} of this session${i !== A && !refIdx.length ? ' (no other saved laps on this track yet)' : ''}.`;
@@ -346,7 +370,7 @@ function ddHTML(which) {
   const it = i => `<button type="button" class="it ${i === cur ? 'pickd' : ''} ${INFO[i].valid === false ? 'inv' : ''}" data-i="${i}" title="${esc(INFO[i].virtual ? segSources(i) : '')}"><b>${esc(lapName(i))}</b><span class="mut">${INFO[i].valid === false ? 'invalid' : (INFO[i].src === 'session' && M.best ? (INFO[i].time === M.best ? 'best' : '+' + (INFO[i].time - M.best).toFixed(3)) : '')}</span>${INFO[i].src === 'ref' ? `<em>${INFO[i].virtual ? '<span class="vl">virtual lap</span> · ' : ''}${esc(INFO[i].session_type)} · ${esc(dShort(INFO[i].date, true))} · ${esc(INFO[i].car)}${fuelTag(i)}</em>` : ''}</button>`;
   let h = which === 'B' ? (NOREF ? `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--best)">All my laps:</b> your fastest lap of this session (lap ${esc(INFO[FASTEST].lap)}, ${fmt(INFO[FASTEST].time)}) in purple, every other clean lap next to it. Pick any lap below to compare two laps again.</div><button type="button" class="brw" data-noref="0">Back to comparing two laps</button>`
     : `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--ref)">Compared with:</b> ${refExplain(B)}</div><button type="button" class="brw" data-noref="1" title="Your fastest lap of this session against all your other laps: per-lap tables on Technique and Corners, every lap in the traces">All my laps · fastest highlighted</button>`) : '<div class="mut" style="font-size:14px;margin:0 2px 8px">The lap being analysed (blue everywhere).</div>';
-  h += segHTML();
+  h += normHTML(which) + segHTML();
   const qs = picksNow(other);
   if (qs.length) h += `<h4>Quick picks</h4><div class="qp">${qs.map(q => `<button type="button" data-q="${esc(q.k)}" class="${q.i === cur ? 'on' : ''}" title="${esc(q.tip + ' · ' + lapName(q.i))}">${esc(q.label)}${INFO[q.i].virtual ? ' <span class="dim">(virtual)</span>' : ''}</button>`).join('')}</div>`;
   h += `<button type="button" class="brw" data-browse="${which}">Browse all laps… <kbd>L</kbd></button>`;
@@ -365,6 +389,7 @@ for (const w of ['A', 'B']) {
     const sg = e.target.closest('[data-drv]'); if (sg) { DRV = sg.dataset.drv; $('dd' + w).innerHTML = ddHTML(w); if (typeof lbSync === 'function') lbSync(); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.browse) { closeDD(); openBrowser(b.dataset.browse); return; }
+    if (b.dataset.np || b.dataset.nd) { closeDD(); if (b.dataset.np) pickNormPair(); else pickNormal({[w]: b.dataset.nd}, +b.dataset.no); return; }
     if (b.dataset.noref) { closeDD(); setNoref(b.dataset.noref === '1'); return; }
     pick(w, b.dataset.q ? qpIdx(b.dataset.q) : +b.dataset.i); closeDD();
   });
@@ -433,6 +458,7 @@ function fuelNote() {   // one sentence: both loads and what the difference is r
 function chipSub(i) {
   const l = INFO[i];
   if (l.virtual) return l.kind === 'ultimate' ? 'virtual · best segments of all drivers' : l.kind === 'session' ? `virtual · session ${esc(dShort(l.date))}` : 'virtual · all sessions';
+  if (l.src === 'norm') return `${l.nlaps} clean laps · ${esc(l.from)}`;
   return `${esc(l.session_type)} ${esc(dShort(l.date))}${fuelTag(i)}`;
 }
 function syncHeader() {

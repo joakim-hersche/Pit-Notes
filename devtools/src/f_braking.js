@@ -20,7 +20,7 @@ function iqHeat() {
   let h = '<table class="tbl"><thead><tr><th class="l">Corner</th>' + IQ_DEF.map(q => `<th title="${esc(q.lbl + ': ' + q.tip)}">${q.short}</th>`).join('') + '</tr></thead><tbody>';
   C.forEach((c, ci) => {
     const a = iqOf(A, ci), b = iqOf(B, ci);
-    h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + IQ_DEF.map(q => {
+    h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b></td>` + IQ_DEF.map(q => {
       const x = a ? a[q.k] : null, y = b ? b[q.k] : null; if (x == null) return '<td class="dim">–</td>';
       let bg = '';
       if (y != null && Math.abs(x - y) > Math.max(1e-9, .1 * Math.max(Math.abs(x), Math.abs(y)))) { const w = (x - y) * (q.dir || 0), al = (0.06 + 0.34 * Math.min(1, Math.abs(x - y) / sc[q.k])).toFixed(2); bg = q.dir === 0 ? '' : (w > 0 ? 'GAIN' : 'LOSS'); }
@@ -36,7 +36,7 @@ defSheet('braking', 'Braking', () =>
   PNL('btab', 'btab', 'Braking comparison · all corners <span style="color:var(--mut);text-transform:none;letter-spacing:0;font-weight:500">&nbsp;<span class="cy">you</span> / <span class="cr">ref</span> · click a row</span>', {body: '<div id="btabb" style="padding:0 14px 8px"></div>'}) +
   PNL('biq', 'biq', 'Input quality · you / ref', {pl: '<span title="Only steering and coasting are coloured: green = better than the reference, red = worse; differences under 10 % stay uncoloured. Trail braking, release and throttle ramp are information only.">green better · red worse</span>', body: '<div id="biqb" style="padding:0 10px 8px"></div>'}),
   {
-    init() { $('sh-braking').classList.toggle('noiq', !HASIQ); $('pb-biq').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); }); $('pb-bclist').addEventListener('click', e => { const r = e.target.closest('.ci'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); }); $('pb-btab').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); }); this.draw(); },
+    init() { $('sh-braking').classList.toggle('noiq', !HASIQ); $('pb-biq').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); }); $('pb-bclist').addEventListener('click', e => { const r = e.target.closest('.ci'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); }); $('pb-btab').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); }); this.draw(); },
     redraw: ['pair', 'corner', 'open'],
     iq() { $('biqb').innerHTML = iqHeat(); },
     draw() {
@@ -46,8 +46,8 @@ defSheet('braking', 'Braking', () =>
       let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th>Brake point (m from the start line)</th><th>You vs reference</th><th>Speed at brake</th><th>Peak brake %</th><th>Duration s</th><th>Peak → release s</th><th title="Brake pressure still applied exactly at the apex (minimum speed point). Trail braking usually ends just before it, so 0 here is normal: see Trail braking in Input quality">Brake still on at apex %</th><th>Peak decel g</th><th>ABS % of braking</th><th>Lock-ups / wheelspin</th></tr></thead><tbody>';
       for (const ci of nat) {
         const [x, y] = st(ci), bd = DV.cm[ci].bd, f0 = v => v.toFixed(0), f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
-        if (isKink(ci)) { h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td colspan="10" class="l dim">no braking by either lap (flat or a lift only) (apex ${pr(DV.cm[ci].minA, DV.cm[ci].minB, f1)} km/h)</td></tr>`; continue; }
-        h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td>${pr(DV.cm[ci].youB ? x.kb * STEP : null, DV.cm[ci].refB ? y.kb * STEP : null, f0)}</td><td class="dim">${bdText(DV.cm[ci], 3, 2)}</td><td>${pr(x.vb, y.vb, f1)}</td><td>${pr(x.peak, y.peak, f0)}</td><td>${pr(x.dur, y.dur, f2)}</td><td>${pr(x.rel, y.rel, f2)}</td><td>${pr(x.apexBrk, y.apexBrk, f0)}</td><td>${pr(x.decel, y.decel, f2)}</td>
+        if (isKink(ci)) { h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td colspan="10" class="l dim">no braking by either lap (flat or a lift only) (apex ${pr(DV.cm[ci].minA, DV.cm[ci].minB, f1)} km/h)</td></tr>`; continue; }
+        h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)}</td><td>${pr(DV.cm[ci].youB ? x.kb * STEP : null, DV.cm[ci].refB ? y.kb * STEP : null, f0)}</td><td class="dim">${bdText(DV.cm[ci], 3, 2)}</td><td>${pr(x.vb, y.vb, f1)}</td><td>${pr(x.peak, y.peak, f0)}</td><td>${pr(x.dur, y.dur, f2)}</td><td>${pr(x.rel, y.rel, f2)}</td><td>${pr(x.apexBrk, y.apexBrk, f0)}</td><td>${pr(x.decel, y.decel, f2)}</td>
           <td>${pr(x.absPct, y.absPct, f0).replace(/–/g, 'n/a')}</td><td>${pr(x.ev.length, y.ev.length, v => '' + v)}</td></tr>`;
       }
       $('btabb').innerHTML = (noPedals(B) ? '<div class="hint" style="padding:4px 0 8px">The reference is an opponent lap recorded live: speed only, so its brake values are empty and its brake point (≈) is estimated from where it slows down.</div>' : '') + h + '</tbody></table>';

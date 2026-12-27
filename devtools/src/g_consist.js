@@ -21,7 +21,7 @@ defSheet('consist', 'Consistency', () =>
         this.draw(); dirty(c => c.sheet === 'consist'); flush(); });
       $('klapsb').addEventListener('click', e => { const r = e.target.closest('[data-i]'); if (!r) return; const i = +r.dataset.i; if (KINC.has(i)) KINC.delete(i); else KINC.add(i); this.draw(); dirty(c => c.sheet === 'consist'); flush(); });
       $('pl-kscat').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; KMODE = b.dataset.k; $('pl-kscat').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); CH.kscg.dirty = true; flush(); });
-      $('pb-kstd').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c, {zoom: false, cursor: false}); });
+      $('pb-kstd').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) clickCorner(+r.dataset.c, e, {zoom: false, cursor: false}); });
       this.draw();
     },
     redraw: ['pair', 'corner', 'open'],
@@ -46,7 +46,7 @@ defSheet('consist', 'Consistency', () =>
       const band = cv => cv == null ? '' : cv < 1 ? '' : `style="background:rgba(245,208,32,${cv < 2 ? .12 : cv < 3 ? .22 : .34})"`;
       const dm = v => v == null ? '–' : v < G2 ? `<span class="dim" title="below the ${G2} m resolution of the distance grid">&lt; ${G2}</span>` : v.toFixed(0);
       let h = `<table class="tbl"><thead><tr><th class="l">Corner</th><th class="dx" title="mean time over the selected laps">Mean s</th><th class="dx" title="median time: less affected by one odd lap">Median s</th><th title="how much the time changes from lap to lap">Spread s</th><th title="spread as % of the corner time: compare corners with this">Spread %</th><th class="dx">Best s</th><th class="dx">Worst s</th><th class="dx" title="spread of the brake point; only laps where you braked (n braking laps in brackets)">Spread brake point m</th><th class="dx">Mean apex km/h</th><th class="dx" title="spread of the lowest speed">Spread apex km/h</th><th class="dx" title="spread of the point where you are back on full throttle">Spread full throttle m</th></tr></thead><tbody>`;
-      for (const r of rows) h += `<tr ${r.ci >= 0 ? `data-c="${r.ci}"` : ''} class="${r.ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(r.lbl)}</b>${r.ci === -1 ? ' <span class="dim">sector</span>' : ''}</td><td class="dx">${fz(r.mean, 2)}</td><td class="dx">${fz(r.med, 2)}</td><td ${band(r.cv)}><b>${fz(r.sd, 2)}</b></td><td ${band(r.cv)}>${fz(r.cv, 1)}</td><td class="cb dx">${fz(r.min, 2)}</td><td class="dx">${fz(r.max, 2)}</td>`
+      for (const r of rows) h += `<tr ${r.ci >= 0 ? `data-c="${r.ci}"` : ''} class="${r.ci >= 0 && inSel(r.ci) ? 'sel' : ''}"><td class="l"><b>${esc(r.lbl)}</b>${r.ci === -1 ? ' <span class="dim">sector</span>' : ''}</td><td class="dx">${fz(r.mean, 2)}</td><td class="dx">${fz(r.med, 2)}</td><td ${band(r.cv)}><b>${fz(r.sd, 2)}</b></td><td ${band(r.cv)}>${fz(r.cv, 1)}</td><td class="cb dx">${fz(r.min, 2)}</td><td class="dx">${fz(r.max, 2)}</td>`
         + (r.ci >= 0 ? `<td class="dx">${dm(r.bsd)}${r.nb < n ? ` <span class="dim">(${r.nb})</span>` : ''}</td><td class="dx">${fz(r.vmean, 0)}</td><td class="dx">${fz(r.vsd, 1)}</td><td class="dx">${dm(r.tsd)}</td>` : '<td class="dx"></td><td class="dx"></td><td class="dx"></td><td class="dx"></td>') + '</tr>';
       const note = n < 6 ? `<div class="hint" style="padding:6px 0 0">Only ${n} lap${n === 1 ? '' : 's'}: spread numbers are rough; differences under about 0.1 s are noise.</div>` : '';
       $('kstdb').innerHTML = h + '</tbody></table>' + note + '<div class="hint" style="padding:4px 0 0">Yellow shading: spread as % of the corner time · none under 1 %, light 1–2 %, medium 2–3 %, strong over 3 %.</div>';
@@ -93,7 +93,7 @@ function kRange() {   // [k0, k1] grid indices of the visible distance range
 }
 function kRangeLabel() {
   if (kWhole()) return 'whole lap';
-  if (view.t === 'corner' && C[view.i]) return C[view.i].label;
+  if (view.t === 'corner' && C[view.i]) return GRP ? selLabel() : C[view.i].label;
   if (view.t === 'sec') return 'S' + (view.i + 1);
   return `${Math.round(xRange[0])}–${Math.round(xRange[1])} m`;
 }

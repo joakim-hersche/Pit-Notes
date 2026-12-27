@@ -37,6 +37,86 @@ async function lapIndexFor(sp) {
   return -1;
 }
 
+// ================================================================ normal laps: what a driver usually does, not his one best lap
+// Same recipe as typical.py (head-to-head page) and the iPhone app: change it only in all three. Always from one event: the whole race (all stints of
+// a team race) or session, or one stint of it. TRACK_REFS.sessions[].normal says which files and stints (bests.normal_sources).
+// Appended to INFO / S as src 'norm' like any other lap, with its own key points, so every sheet can compare it.
+const NIDX = {};   // 'driver|stint number' (0 = whole event) -> index in INFO / S
+const NORMSRC = (SESS.find(s => s.slug === D.slug) || {}).normal || {};
+const normDrivers = () => DRIVERS.filter(d => NORMSRC[d]);
+const normPair = () => { const ds = normDrivers(), a = ds.includes(D.me) ? D.me : ds[0], b = ds.find(d => d !== a); return a && b ? [a, b] : null; };   // you first, on every page
+const normWhole = d => { const m = sessMeta(NORMSRC[d].slugs[0]); return m && /race/i.test(m.session_type) ? 'Whole race' : 'Whole session'; };
+const mostNull = a => a.filter(finite).length * 2 < a.length;
+const medOr = a => mostNull(a) ? null : median(a.filter(finite));
+function medianRows(rows, mids) {   // [{key: number}] of the same corner on every lap -> one row of medians
+  const o = {};
+  for (const k of new Set(rows.flatMap(r => Object.keys(r)))) { const v = rows.map(r => r[k]); if (v.some(q => typeof q === 'number')) o[k] = mids.includes(k) ? midGear(v) : medOr(v); }
+  return o;
+}
+function buildNormal(laps) {   // laps = [{time, s}] -> {time, series}
+  const n = Math.min(...laps.map(l => l.s.t.length)), s = {step: STEP, track_len_m: L}, time = median(laps.map(l => l.time));
+  for (const ch of CHANNELS) {
+    if (ch === 't' || ch === 'gear' || !laps.every(l => l.s[ch])) continue;
+    const o = new Array(n); for (let k = 0; k < n; k++) o[k] = median(laps.map(l => l.s[ch][k]).filter(finite));
+    s[ch] = o;
+  }
+  if (laps.every(l => l.s.gear)) s.gear = typGear(laps.map(l => l.s.gear));
+  // clock: the median time of every 2 m piece added up, then scaled to end at the median lap time (the median of the running time would mix fast starts with slow ends)
+  const clock = [0];
+  for (let k = 1; k <= n; k++) clock.push(clock[k - 1] + (median(laps.map(l => (k < l.s.t.length ? l.s.t[k] : l.time) - l.s.t[k - 1]).filter(finite)) || 0));
+  s.t = clock.slice(0, n).map(v => v * time / clock[n]);
+  const kps = laps.map(l => l.s.kp).filter(k => k && k.length === NC);
+  if (kps.length === laps.length) s.kp = C.map((_, ci) => [0, 1, 2, 3, 4].map(q => { const v = kps.map(k => k[ci][q]); return q === 4 ? midGear(v) : medOr(v); }));
+  for (const [key, mids] of [['tq', ['gear']], ['iq', ['n']]]) {
+    const rows = laps.map(l => l.s[key]).filter(r => r && r.length === NC);
+    if (rows.length === laps.length) s[key] = C.map((_, ci) => medianRows(rows.map(r => r[ci] || {}), mids));
+  }
+  for (const ch of CHANNELS) if (s[ch]) s[ch] = s[ch].slice(0, NPT);
+  return {time, series: s};
+}
+async function normIndexFor(driver, no = 0) {   // no = stint number, 0 = whole event
+  const key = driver + '|' + no, src = NORMSRC[driver]; if (NIDX[key] != null) return NIDX[key];
+  const st = no && src ? src.stints.find(q => q.no === no) : null; if (!src || (no && !st)) return -1;
+  const slugs = st ? [st.slug] : src.slugs, laps = [];
+  await Promise.all(slugs.filter(s => s !== D.slug).map(loadSessLaps));
+  for (const slug of slugs) {
+    const own = slug === D.slug, data = own ? null : await loadSessLaps(slug); if (!own && !data) return -1;   // half of the laps would be a different "normal"
+    const ls = own ? LAPS : data.laps, best = Math.min(...ls.filter(l => l.valid && l.time > 0).map(l => l.time));
+    ls.forEach((l, k) => { if (st && (l.lap < st.a || l.lap > st.b)) return; const s = own ? S[k] : data.series[k]; if ((l.clean != null ? l.clean : l.valid && l.time > 0 && l.time <= best * CLEAN_PCT) && s && s.t) laps.push({time: l.time, s: own ? s : alias(resample(s))}); });
+  }
+  if (NIDX[key] != null) return NIDX[key];   // built by a second click meanwhile
+  if (laps.length < GN_MIN) return -1;
+  const r = buildNormal(laps), si = sessMeta(slugs[slugs.length - 1]) || {}, idx = INFO.length;
+  INFO.push({src: 'norm', id: 'normal-' + slugify(key), lap: null, flags: [], tags: [], valid: true, clean: true, time: r.time, driver, car: M.car, car_class: M.car_class,
+    session_type: si.session_type || '', date: si.date || M.date, nlaps: laps.length, stint: no, from: `${st ? `stint ${no} · ` : ''}${si.session_type || ''} ${dShort(si.date || M.date)}`, span: st ? `laps ${st.a} to ${st.b}` : '', setup: si.setup || {}, setup_name: si.setup_name || ''});
+  S.push(r.series);
+  GN[idx] = {g: r.series.gear, n: laps.length, list: laps.map(l => l.s.gear)};
+  return NIDX[key] = idx;
+}
+async function pickNormal(want, no = 0) {   // {A: driver, B: driver}: either or both
+  const got = {}; for (const w in want) { got[w] = await normIndexFor(want[w], no); if (got[w] < 0) { REF_NOTE = `The normal lap of ${want[w]} could not be loaded.`; syncHeader(); return false; } }
+  if (NOREF) applyNoref(false);
+  if (got.A != null) A = got.A;
+  pick(got.B != null ? 'B' : 'A', got.B != null ? got.B : got.A);
+  return true;
+}
+const pickNormPair = () => { const p = normPair(); return p ? pickNormal({A: p[0], B: p[1]}) : Promise.resolve(false); };
+const normWho = d => isMe(d) ? 'You' : firstName(d);
+function normHTML(which) {   // block in the You / Compared with menus
+  const ds = normDrivers(), p = normPair(); if (!ds.length) return '';
+  const cur = which === 'A' ? A : B;
+  const row = d => {
+    const src = NORMSRC[d], si = sessMeta(src.slugs[0]) || {}, b = (no, t, tip) => `<button type="button" data-nd="${esc(d)}" data-no="${no}" class="${NIDX[d + '|' + no] === cur ? 'on' : ''}" title="${esc(tip)}">${t}</button>`;
+    const away = si.ev !== (sessMeta(D.slug) || {}).ev;   // not in this event: a stand-in
+    return `<div class="dim" style="padding:4px 9px 0;font-size:12px">${isMe(d) ? 'Your normal lap' : esc(firstName(d)) + "'s normal lap"}${away ? ` (${esc(si.session_type || '')} ${esc(dShort(si.date))}, the closest in time)` : ''}</div><div class="qp">`
+      + b(0, normWhole(d), `The middle value of all clean laps ${isMe(d) ? 'you' : d} drove in this event, all stints together`)
+      + (src.stints.length > 1 || src.slugs.length > 1 ? src.stints.map(s => b(s.no, `Stint ${s.no}`, `Laps ${s.a} to ${s.b}: the middle value of ${s.n} clean laps`)).join('') : '') + '</div>';
+  };
+  return `<h4>Normal laps <span class="dim" style="text-transform:none;letter-spacing:0">(what you usually do, not one best lap)</span></h4>`
+    + (p ? `<button type="button" class="brw" data-np="1">${esc(normWho(p[0]))} vs ${esc(firstName(p[1]))} · both normal laps, ${normWhole(p[0]).toLowerCase()}</button>` : '')
+    + ds.map(row).join('');
+}
+
 const LB = {open: false, focus: 'A', q: '', same: true, exp: new Set(['g1', 'g2', 'g3']), src: new Set(), msg: '', err: '', init: false};
 const dBest = (() => { const o = {}; for (const s of SESS) for (const l of (s.laps || [])) if (l.valid) { const k = s.driver + '|' + s.car; if (o[k] == null || l.time < o[k]) o[k] = l.time; } return o; })();
 const lbTerms = () => LB.q.toLowerCase().split(/\s+/).filter(Boolean);

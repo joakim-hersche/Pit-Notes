@@ -3,7 +3,7 @@
 function clistHTML(subFn, valFn, barFn, cls, neutral) {
   const ranked = cls || RANK, mx = Math.max(0.001, ...ranked.map(ci => Math.abs(barFn(ci))));
   return `<div class="clist">` + ranked.map(ci => { const v = barFn(ci);
-    return `<div class="ci ${ci === selC ? 'on' : ''}" data-c="${ci}"${C[ci].name ? ` title="${esc(C[ci].name)}"` : ''}><b>${esc(C[ci].label)}${focBadge(ci)}</b><span class="m">${subFn(ci)}</span>${valFn(ci)}<span class="tr"><span style="width:${Math.abs(v) / mx * 100}%;background:${neutral ? '#5b6474' : v > 0 ? 'var(--loss)' : 'var(--gain)'}"></span></span></div>`; }).join('') + '</div>';
+    return `<div class="ci ${inSel(ci) ? 'on' : ''}" data-c="${ci}"${C[ci].name ? ` title="${esc(C[ci].name)}"` : ''}><b>${esc(C[ci].label)}${focBadge(ci)}</b><span class="m">${subFn(ci)}</span>${valFn(ci)}<span class="tr"><span style="width:${Math.abs(v) / mx * 100}%;background:${neutral ? '#5b6474' : v > 0 ? 'var(--loss)' : 'var(--gain)'}"></span></span></div>`; }).join('') + '</div>';
 }
 let SHOWMARK = true;
 
@@ -110,6 +110,34 @@ function focusHTML() {
   return h + `<a class="btn" href="${PLAN_URL}" style="display:inline-block;margin-top:6px;text-decoration:none">Practice plan →</a>`;
 }
 
+// ---------------------------------------------------------------- several corners as one section
+const secTime = i => grpList().reduce((s, ci) => s + segTime(i, ci), 0);
+const grpSum = () => grpList().reduce((s, ci) => s + DV.cm[ci].sloss, 0);
+const grpLine = () => `<b>${esc(selLabel())} as one section:</b> ${SAMEPAIR() ? `${secTime(A).toFixed(2)} s` : `<span class="${grpSum() > 0 ? 'cl' : 'cg'}">${vsRef(grpSum())}</span>`}`;
+function grpStory() {   // does one corner pay for another? Only said when a clear gain and a clear loss (0.03 s) sit in this section
+  const cm = DV.cm, l = grpList(), sum = grpSum(), s2 = v => Math.abs(v).toFixed(2) + ' s', who = l.slice().sort((p, q) => cm[q].sloss - cm[p].sloss);
+  const lose = who[0], gain = who[who.length - 1], a = esc(cLab(gain)), b = esc(cLab(lose));
+  if (!(cm[lose].sloss > 0.03 && cm[gain].sloss < -0.03)) return cm[lose].sloss > 0.03 && sum > 0 ? `The biggest loss is in <b>${b}</b> (${s2(cm[lose].sloss)}).` : cm[gain].sloss < -0.03 && sum < 0 ? `The biggest gain is in <b>${a}</b> (${s2(cm[gain].sloss)}).` : 'No single corner stands out.';
+  const net = Math.abs(sum) < 0.03 ? 'Over the section it evens out.' : sum > 0 ? `Over the section you still lose ${s2(sum)}.` : `Over the section you still gain ${s2(sum)}.`;
+  return `You gain ${s2(cm[gain].sloss)} in <b>${a}</b> and lose ${s2(cm[lose].sloss)} in <b>${b}</b>. ${net}` + (gain < lose && sum > 0.03 ? ` Your speed through ${a} may be what costs you in ${b}: try a slower, tidier ${a}.` : lose < gain && sum < -0.03 ? ` Giving up time in ${b} may be what sets up ${a}.` : '');
+}
+function grpHTML() {
+  const cm = DV.cm, l = grpList(), a = S[A], b = S[B], [k0, k1] = selK(), same = SAMEPAIR(), cy = v => `<span class="cy">${v}</span>`, cr = v => `<span class="cr">${v}</span>`, pr = (x, y) => same ? cy(x) : `${cy(x)} / ${cr(y)}`;
+  let h = `<div style="display:flex;align-items:baseline;justify-content:space-between"><span class="mut" style="font-size:14px">${same ? 'Time through the section' : 'The whole section vs ref'}</span><span class="big ${same ? '' : grpSum() > 0 ? 'cl' : 'cg'}">${same ? secTime(A).toFixed(3) + ' s' : vsRef(grpSum())}</span></div>`;
+  if (!same) h += `<p style="margin:4px 0 10px">${grpStory()}</p>`;
+  let run = 0;
+  h += `<table class="tbl"><thead><tr><th class="l">Corner</th>${same ? '<th>Time s</th>' : '<th class="l">Time vs ref</th><th title="Time vs the reference from the start of the section to the end of this corner">Running total</th>'}<th>Brake point m</th><th>Min speed km/h</th><th>Gear at apex</th></tr></thead><tbody>` + l.map(ci => { const m = cm[ci]; run += m.sloss;
+    return `<tr data-solo="${ci}" title="Click: only this corner"><td class="l"><b>${esc(C[ci].label)}</b>${C[ci].name ? ` <span class="dim">${esc(C[ci].name)}</span>` : ''}</td>${same ? `<td>${segTime(A, ci).toFixed(2)}</td>` : `<td class="l ${m.sloss > 0 ? 'cl' : 'cg'}">${vsRef(m.sloss, 2)}</td><td class="${run > 0 ? 'cl' : 'cg'}">${sgn(run, 2)} s</td>`}<td>${!m.youB && !m.refB ? '<span class="dim">no braking</span>' : pr(m.youB ? Math.round(m.PA.kb * STEP) : '–', m.refB && !m.bdNone ? Math.round(m.PB.kb * STEP) : '–')}</td><td>${pr(n1(m.minA), n1(m.minB))}</td><td>${same ? (m.PA.gear == null ? '–' : ordinal(m.PA.gear)) : gearPair(m)}</td></tr>`; }).join('') + '</tbody></table>';
+  h += `<p style="margin:10px 0">Speed into the section: ${pr(n1(a.v[k0]), n1(b.v[k0]))} km/h. Speed out of it: ${pr(n1(a.v[k1]), n1(b.v[k1]))} km/h.</p>`;
+  const cl = CLEANI.filter(i => finite(secTime(i))).sort((p, q) => secTime(p) - secTime(q));
+  if (cl.length > 1) {
+    const ideal = l.reduce((s, ci) => s + Math.min(...cl.map(i => segTime(i, ci))), 0);
+    h += `<h3 class="sm" style="margin:14px 0 4px">Every lap of this session through ${esc(selLabel())}</h3><p class="mut" style="margin:0 0 6px;font-size:14px">Your fastest clean run in one go: <b>lap ${esc(LAPS[cl[0]].lap)}, ${secTime(cl[0]).toFixed(2)} s</b>. ${secTime(cl[0]) - ideal < 0.005 ? 'It also has your best time in every one of these corners.' : `Best single corners added up: ${ideal.toFixed(2)} s, but no lap had them all together.`}</p>`
+      + lapsTableHTML(selC, [{h: 'Section s', tip: 'All selected corners together', f: secTime, dp: 2}].concat(l.map(ci => ({h: C[ci].label + ' s', f: i => segTime(i, ci), dp: 2}))));
+  }
+  return h;
+}
+
 defSheet('corners', 'Corners', () =>
   PNL('clist', 'clist', 'Corner ranking', {cls: 'side', body: '<div id="clistb"></div><h3 class="sm dx" style="margin-top:16px">Goal</h3><div id="cgoal" class="dx"></div><h3 class="sm dx" style="margin-top:16px">Focus corners</h3><div id="cfocus" class="dx"></div><h3 class="sm dx" style="margin-top:16px">Corner total</h3><div class="cond dx" id="ctot"></div>'}) +
   PNL('cmap', 'cmap', 'Corner map', {pb: 'nopad', body: CHW('cmapg') + `<div class="mapbar"><button class="pill" id="cprev"></button><span class="pill on" id="ctitle"></span><button class="pill" id="cnext"></button>${HAS_IDEAL ? '<button class="pill" id="cgeo">Geometric line</button>' : ''}<button class="pill on" id="cmark">Markers</button></div>
@@ -119,10 +147,10 @@ defSheet('corners', 'Corners', () =>
   PNL('ctr', 'ctr', 'Corner traces', {body: CHW('ctrg', true)}),
   {
     init() {
-      $('pb-clist').addEventListener('click', e => { const r = e.target.closest('.ci,.fcz'); if (r && +r.dataset.c >= 0) selectCorner(+r.dataset.c); });
-      $('cprev').onclick = () => selectCorner(selC - 1); $('cnext').onclick = () => selectCorner(selC + 1);
+      $('pb-clist').addEventListener('click', e => { const r = e.target.closest('.ci,.fcz'); if (r && +r.dataset.c >= 0) clickCorner(+r.dataset.c, e); });
+      $('cprev').onclick = () => selectCorner((GRP ? GRP[0] : selC) - 1); $('cnext').onclick = () => selectCorner((GRP ? GRP[1] : selC) + 1);
       $('renameBtn').onclick = () => renameEditor(selC);
-      $('cmetb').addEventListener('click', e => { const b = e.target.closest('[data-goc]'); if (b) selectCorner(+b.dataset.goc); });
+      $('cmetb').addEventListener('click', e => { const s = e.target.closest('[data-solo]'); if (s) { clickCorner(+s.dataset.solo, null, {solo: true}); return; } const b = e.target.closest('[data-goc]'); if (b) selectCorner(+b.dataset.goc); });
       $('cmark').onclick = e => { SHOWMARK = !SHOWMARK; e.target.classList.toggle('on', SHOWMARK); CH.cmapg.dirty = true; flush(); };
       if ($('cgeo')) $('cgeo').onclick = e => { SHOWGEO = !SHOWGEO; e.target.classList.toggle('on', SHOWGEO); dirty(c => c.geo); flush(); };
       this.draw();
@@ -135,6 +163,15 @@ defSheet('corners', 'Corners', () =>
       if (typeof goalPanel === 'function') goalPanel();
       $('clistb').innerHTML = clistHTML(ci => `apex ${Math.round(cm[ci].PA.ka * STEP)} m · min ${cm[ci].minA.toFixed(0)} km/h`, ci => `<span class="${cm[ci].sloss > 0 ? 'cl' : 'cg'}">${vsRef(cm[ci].sloss, 2)}</span>`, ci => cm[ci].sloss);
       $('ctot').innerHTML = SAMEPAIR() ? `<span>Fastest lap</span><b>${fmt(INFO[FASTEST].time)}</b><span>Typical</span><b>${OTHERS.length ? fmt(median(OTHERS.map(i => LAPS[i].time))) : '–'}</b>` : `<span>Lost in corners</span><b>+${cm.filter(m => m.sloss > 0).reduce((t, m) => t + m.sloss, 0).toFixed(3)} s</b><span>Gained in corners</span><b>−${Math.abs(cm.filter(m => m.sloss < 0).reduce((t, m) => t + m.sloss, 0)).toFixed(3)} s</b><span>Lap delta</span><b>${sgn(INFO[A].time - INFO[B].time)} s</b>`;
+      $('renameBtn').hidden = $('setGoalBtn').hidden = !!GRP;   // both belong to one corner
+      if (GRP) {
+        const [k0, k1] = selK();
+        $('cren').hidden = true; $('ctitle').textContent = selLabel();
+        $('cprev').textContent = `◀ ${C[(GRP[0] + NC - 1) % NC].label}`; $('cnext').textContent = `${C[(GRP[1] + 1) % NC].label} ▶`;
+        $('csub').textContent = `${selLabel()} · one section · ${Math.round(k0 * STEP)}–${Math.round(k1 * STEP)} m`;
+        $('cmetb').innerHTML = grpHTML();
+        return;
+      }
       const m = cm[selC], c = C[selC], PB = m.PB;
       $('ctitle').textContent = `${cTitle(c)} · ${Math.round(PB.ka * STEP)} m`;
       if ($('cren').dataset.n !== String(c.n)) $('cren').hidden = true;   // the editor belongs to one corner
@@ -155,7 +192,7 @@ defSheet('corners', 'Corners', () =>
   });
 
 reg('cmapg', 'corners', gd => {
-  const m = DV.cm[selC], PA = m.PA, PB = m.PB, a = S[A], b = S[B], {win0, win1} = cornerWin(selC);
+  const a = S[A], b = S[B], {win0, win1} = selWin();
   const idx = []; for (let k = win0; k <= win1; k++) idx.push(k);
   const bb = bboxOf([[idx.map(k => a.x[k]), idx.map(k => a.y[k])], [idx.map(k => b.x[k]), idx.map(k => b.y[k])]]) || FULLBOX;
   gd._bb = {bb, pad: 95}; const v = gd._mv = fitBox(gd, bb, 95);
@@ -170,12 +207,13 @@ reg('cmapg', 'corners', gd => {
   mt.push({x: b.x.slice(win0, win1 + 1), y: b.y.slice(win0, win1 + 1), mode: 'lines', line: {color: CB, width: 3}, hoverinfo: 'skip'}, {x: a.x.slice(win0, win1 + 1), y: a.y.slice(win0, win1 + 1), mode: 'lines', line: {color: CA, width: 3}, hoverinfo: 'skip'});
   const ANN = [], W = gd.clientWidth || 0;
   if (SHOWMARK) {
-    const mark = (P, s, col, who, side) => [[P.kb, 'circle', '#ff4d5e', `${who} brake · ${Math.round(P.kb * STEP)} m · ${s.v[P.kb].toFixed(0)} km/h`], [P.ka, 'diamond', '#e8eaef', `${who} apex · ${s.v[P.ka].toFixed(1)} km/h`], [P.kt, 'triangle-up', '#2fd27c', `${who} full throttle · ${s.v[P.kt].toFixed(0)} km/h`]].forEach(([k, sym, fill, label], i) => {
+    const mark = (P, s, col, who, side, ci) => [[P.kb, 'circle', '#ff4d5e', `${who} brake · ${Math.round(P.kb * STEP)} m · ${s.v[P.kb].toFixed(0)} km/h`], [P.ka, 'diamond', '#e8eaef', GRP ? `${s.v[P.ka].toFixed(0)} km/h` : `${who} apex · ${s.v[P.ka].toFixed(1)} km/h`], [P.kt, 'triangle-up', '#2fd27c', `${who} full throttle · ${s.v[P.kt].toFixed(0)} km/h`]].forEach(([k, sym, fill, label], i) => {
       if (s.x[k] == null) return;
       if (i === 0 && (P.kink || (!(s === S[B] && noPedals(B)) && peakBrake(s, P) < 10))) return;   // no brake marker for a lap that only lifted or did not slow down
       if (s === S[B] && noPedals(B) && i !== 1) return;   // opponent lap: speed only, so no brake / throttle markers
       mt.push({x: [s.x[k]], y: [s.y[k]], mode: 'markers', marker: {symbol: sym, size: 15, color: fill, line: {color: col, width: 3}}, hoverinfo: 'skip'});
       // keep the label inside the panel: shorten the arrow when the text would run past the edge, flip sides when there is no room at all
+      if (GRP) { if (i === 1) ANN.push({x: s.x[k], y: s.y[k], text: (side < 0 ? `<b>${esc(C[ci].label)}</b><br>` : '') + label, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: col, ax: side * 46, ay: side * 26, font: {size: 12.5, color: col}, bgcolor: 'rgba(6,7,8,.85)', borderpad: 2, xanchor: side > 0 ? 'left' : 'right'}); return; }   // a section: only the apex speeds, else the labels cover the line
       const px = W ? (s.x[k] - v.xr[0]) / (v.xr[1] - v.xr[0]) * W : 0, want = 150 + 18 * i, cut = label.lastIndexOf(' · '), two = cut > 0 ? [label.slice(0, cut), label.slice(cut + 3)] : [label];
       let sd = side, ax = want, txt = label;
       if (W) {   // single line first; two lines when neither side has room
@@ -189,7 +227,7 @@ reg('cmapg', 'corners', gd => {
       }
       ANN.push({x: s.x[k], y: s.y[k], text: txt, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: col, ax: sd * ax, ay: (i - 1) * (txt.includes('<br>') ? 64 : 46) + side * 14, font: {size: 12.5, color: col}, bgcolor: 'rgba(6,7,8,.85)', borderwidth: 0, borderpad: 3, xanchor: sd > 0 ? 'left' : 'right'});
     });
-    mark(PB, b, '#ffb07a', 'Ref', 1); mark(PA, a, '#8cc4ff', 'You', -1);
+    for (const ci of GRP ? grpList() : [selC]) { const m = DV.cm[ci]; mark(m.PB, b, '#ffb07a', 'Ref', 1, ci); mark(m.PA, a, '#8cc4ff', 'You', -1, ci); }
   }
   const ix = {}, c = cursorXY(cursorD), curIn = cursorD >= win0 * STEP && cursorD <= win1 * STEP;
   ix.curB = mt.length; mt.push({x: [c.bx], y: [c.by], mode: 'markers', visible: curIn, marker: {size: 12, color: CB, line: {color: '#fff', width: 1.5}}, hoverinfo: 'skip'});
@@ -202,7 +240,7 @@ reg('cmapg', 'corners', gd => {
 }, {geo: true, redraw: ['onCorner'], bind: bindMapClick, onCursor: curMarkers, onResize: gd => CH.cmapg.render(gd)});
 
 reg('cov', 'corners', gd => {
-  const a = S[A], b = S[B], {win0, win1} = cornerWin(selC), cmg = $('cmapg'), v = cmg._mv || {xr: [FULLBOX.x0, FULLBOX.x1], yr: [FULLBOX.y0, FULLBOX.y1]};
+  const a = S[A], b = S[B], {win0, win1} = selWin(), cmg = $('cmapg'), v = cmg._mv || {xr: [FULLBOX.x0, FULLBOX.x1], yr: [FULLBOX.y0, FULLBOX.y1]};
   const ov = surfaceTraces('#262c37', '#262c37');
   ov.push({x: b.x, y: b.y, mode: 'lines', line: {color: '#59616f', width: 1}, hoverinfo: 'skip'}, {x: a.x.slice(win0, win1 + 1), y: a.y.slice(win0, win1 + 1), mode: 'lines', line: {color: LOSS, width: 4}, hoverinfo: 'skip'},
     {x: [v.xr[0], v.xr[1], v.xr[1], v.xr[0], v.xr[0]], y: [v.yr[0], v.yr[0], v.yr[1], v.yr[1], v.yr[0]], mode: 'lines', line: {color: '#e8eaef', width: 1}, hoverinfo: 'skip'});
@@ -210,7 +248,7 @@ reg('cov', 'corners', gd => {
 }, {redraw: ['onCorner'], onResize: gd => CH.cov.render(gd)});
 
 function cornerTraces(gdid) {
-  const m = DV.cm[selC], PA = m.PA, PB = m.PB, a = S[A], b = S[B], {win0, win1} = cornerWin(selC), n = win1 - win0 + 1;
+  const m = DV.cm[selC], PA = m.PA, PB = m.PB, a = S[A], b = S[B], {win0, win1} = selWin(), n = win1 - win0 + 1;
   const xd = dist.slice(win0, win1 + 1), sl = arr => arr.slice(win0, win1 + 1), d0 = DV.delta[win0];
   const rs = [['Δ time s', 1], ['Speed km/h', 1.6], ['Brake %', .9], ['Throttle %', .9], [steerPct() ? 'Steering %' : 'Steering °', 1]];
   const tot = rs.reduce((s, r) => s + r[1], 0), gap = .03, use = 1 - gap * (rs.length - 1);
@@ -225,10 +263,11 @@ function cornerTraces(gdid) {
   tr.push({x: xd, y: dd.map(v => Math.max(v, 0)), mode: 'lines', line: {width: 0}, fill: 'tozeroy', fillcolor: 'rgba(255,77,94,.13)', hoverinfo: 'skip'}, {x: xd, y: dd.map(v => Math.min(v, 0)), mode: 'lines', line: {width: 0}, fill: 'tozeroy', fillcolor: 'rgba(47,210,124,.13)', hoverinfo: 'skip'}, {x: xd, y: dd, mode: 'lines', line: {color: '#ff6b78', width: 1.8}, hoverinfo: 'skip'});
   const sk = steerPct() ? 'strpct' : 'str';
   [['v', 'y2'], ['brk', 'y3'], ['thr', 'y4'], [sk, 'y5']].forEach(([k, ax]) => { tr.push({x: xd, y: sl(b[k]), yaxis: ax, mode: 'lines', line: {color: CB, width: 2}, hoverinfo: 'skip'}, {x: xd, y: sl(a[k]), yaxis: ax, mode: 'lines', line: {color: CA, width: 2}, hoverinfo: 'skip'}); });
-  { const stI = [B, A].find(i => INFO[i].virtual); if (stI != null) [C[selC].seg_start_m, C[selC].seg_end_m].forEach(x => lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: x, x1: x, y0: 0, y1: 1, line: {color: '#b98cff', width: 1.5, dash: 'dash'}})); }
-  [[PA, CA], [PB, CB]].forEach(([P_, c]) => [P_.kb, P_.ka, P_.kt].forEach(k => lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: dist[k], x1: dist[k], y0: 0, y1: 1, line: {color: c, width: 1, dash: 'dot'}})));
+  { const stI = [B, A].find(i => INFO[i].virtual); if (stI != null) selSeg().forEach(x => lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: x, x1: x, y0: 0, y1: 1, line: {color: '#b98cff', width: 1.5, dash: 'dash'}})); }
+  const marks = GRP ? grpList().flatMap(ci => [[DV.cm[ci].PA, CA], [DV.cm[ci].PB, CB]]) : [[PA, CA], [PB, CB]];
+  marks.forEach(([P_, c]) => [P_.kb, P_.ka, P_.kt].forEach(k => lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: dist[k], x1: dist[k], y0: 0, y1: 1, line: {color: c, width: 1, dash: 'dot'}})));
   let lastX = -1e9; const minGap = (xd[n - 1] - xd[0]) * 0.09;   // a label that would sit on the previous one is dropped (its dotted line stays)
-  [['Brake', PB.kb, 'center'], ['Apex', PB.ka, 'right'], ['Throttle', PB.kt, 'left']].filter(([, k]) => { const ok = dist[k] - lastX >= minGap; if (ok) lastX = dist[k]; return ok; }).forEach(([t, k, xa]) => lay.annotations.push({xref: 'x', yref: 'paper', x: dist[k], y: 1, yanchor: 'bottom', xanchor: xa, text: t, showarrow: false, font: {size: 10.5, color: MUT}}));
+  (GRP ? grpList().map(ci => [C[ci].label, DV.cm[ci].PB.ka, 'center']) : [['Brake', PB.kb, 'center'], ['Apex', PB.ka, 'right'], ['Throttle', PB.kt, 'left']]).filter(([, k]) => { const ok = dist[k] - lastX >= minGap; if (ok) lastX = dist[k]; return ok; }).forEach(([t, k, xa]) => lay.annotations.push({xref: 'x', yref: 'paper', x: dist[k], y: 1, yanchor: 'bottom', xanchor: xa, text: t, showarrow: false, font: {size: 10.5, color: MUT}}));
   return {tr, lay};
 }
 reg('ctrg', 'corners', gd => { const {tr, lay} = cornerTraces(); P('ctrg', tr, lay, CFG_STATIC); }, {cur: true, redraw: ['onCorner'], onResize: gd => { CH.ctrg.render(gd); }});

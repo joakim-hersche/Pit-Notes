@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -519,6 +520,72 @@ def build_plan(sessions: list[dict], doc: dict, corners: list[dict], sig: str, k
     return plan, guide
 
 
+NORMAL_MIN = 3        # clean laps needed to call something a driver's normal lap
+STINT_FUEL_L = 0.5    # litres more than at the start of the lap before = refuelled
+NORMAL_SLOW = 1.03    # sessions whose typical lap is over 3 % off that driver's best typical lap (rain, damage) don't stand for his normal pace
+
+
+def _event_key(m: dict) -> str:
+    """Files of one session belong together: the stints of a team race share subsession and session number."""
+    return f"{m['subsession_id']}-{m.get('session_num')}" if m.get("subsession_id") else m["slug"]
+
+
+def stints(m: dict) -> list[dict]:
+    """Stints of one file: [{a, b: first / last lap, n: clean laps}]. One time in the car is one file; inside it a new stint starts where a lap begins
+    with more fuel than the lap before (a stop, or a reset in practice)."""
+    fuel = {r.get("lap"): r.get("fuel_start_l") for r in (m.get("stint") or {}).get("laps") or []}
+    out, last = [], None
+    for lp in m.get("lap_list") or []:
+        f = fuel.get(lp["lap"])
+        if not out or (f is not None and last is not None and f > last + STINT_FUEL_L):
+            out.append({"a": lp["lap"], "b": lp["lap"], "n": 0})
+        out[-1]["b"] = lp["lap"]
+        out[-1]["n"] += bool(lp.get("clean"))
+        last = f if f is not None else last
+    return out
+
+
+def normal_sources(sessions: list[dict], sig: str, n_corners: int) -> dict:
+    """{slug: {driver: {slugs, stints: [{slug, a, b, n, no}]}}} for one track and car: the files whose clean laps make up each driver's normal lap on
+    that session's page, never from more than one event. That driver's laps of the same event if there are enough, else of his event closest in
+    time. stints = those with enough clean laps for a normal lap of their own, no = their number in that event."""
+    events: dict = {}
+    for m in sessions:
+        rows = _lap_rows(m, sig, n_corners)
+        e = events.setdefault((m["driver"], _event_key(m)), {"slugs": [], "laps": [], "at": m.get("sort_key") or ""})
+        if rows and rows[0]:
+            e["slugs"].append(m["slug"])
+            e["laps"] += [sum(t) for _, t, _ in rows[0]]
+    own: dict = {}
+    for (drv, key), e in events.items():
+        if len(e["laps"]) >= NORMAL_MIN:
+            own.setdefault(drv, {})[key] = dict(e, typ=_median(e["laps"]))
+    recs = {m["slug"]: m for m in sessions}
+    for evs in own.values():
+        for e in evs.values():
+            e["slugs"].sort(key=lambda s: recs[s].get("sort_key") or "")
+            sts = [dict(st, slug=s) for s in e["slugs"] for st in stints(recs[s]) if st["n"]]
+            e["stints"] = [dict(st, no=i) for i, st in enumerate(sts, 1) if st["n"] >= NORMAL_MIN]
+        top = min(e["typ"] for e in evs.values())
+        for key in [k for k, e in evs.items() if e["typ"] > top * NORMAL_SLOW]:
+            evs[key]["slow"] = True
+
+    def at(s):
+        try:
+            return datetime.fromisoformat(s).timestamp()
+        except ValueError:
+            return 0.0
+    out = {}
+    for m in sessions:
+        here = at(m.get("sort_key") or "")
+        pick = {}
+        for drv, evs in own.items():
+            e = evs.get(_event_key(m)) or min((e for e in evs.values() if not e.get("slow")), key=lambda e: abs(at(e["at"]) - here))
+            pick[drv] = {"slugs": e["slugs"], "stints": e["stints"]}
+        out[m["slug"]] = pick
+    return out
+
+
 def analyze_track(lib, tid, cs: list[dict], tmpl, track_meta: dict) -> dict:
     """Everything refs / pages need for one track:
        {"keys": {(car, driver): {doc, stitched, plan, sessions}}, "sessions": [item-7 entries]}"""
@@ -543,10 +610,14 @@ def analyze_track(lib, tid, cs: list[dict], tmpl, track_meta: dict) -> dict:
             "optimal": m.get("theoretical_session"), "car_class": m.get("car_class"),
             "track_c": m.get("track_c"), "fuel_start_l": m.get("fuel_start_l"),
             "corner_best": st[0] if st else None, "corner_median": st[1] if st else None,
-            "sort_key": m.get("sort_key")})
+            "sort_key": m.get("sort_key"), "ev": _event_key(m)})
+    normal: dict = {}
+    for car in {k[0] for k in sess_by_key}:
+        normal.update(normal_sources([m for (c, _), ms in sess_by_key.items() if c == car for m in ms], sig, len(cs)))
     out["sessions"].sort(key=lambda r: r["sort_key"] or "")
     for r in out["sessions"]:
         r.pop("sort_key")
+        r["normal"] = normal.get(r["slug"]) or {}
     for doc in lib.segs.docs():
         if doc.get("track_id") != tid or doc.get("sig") != sig:
             continue

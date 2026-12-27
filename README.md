@@ -14,6 +14,7 @@ Not affiliated with or endorsed by iRacing.com Motorsport Simulations.
 - **Gives you the answer first.** Every session opens on a summary: your best lap against your personal best, the next step in one sentence, the two corners that cost the most and which part of each corner the time goes in.
 - **Lets you set a goal.** Pick a corner, click "Set as goal" (brake point, minimum speed, throttle point). Your laps are measured against it while you drive, and the result is in the dashboard afterwards.
 - **Shows the detail when you want it.** Lap-against-lap traces, a corner map with brake, apex and throttle points, braking, technique, consistency, tires and setup.
+- **Compares what matters.** Take several corners that flow together as one section, or compare normal laps: what a driver usually does over a whole race or one stint, instead of one lucky lap.
 - **Keeps track across sessions.** One page per car and track: pace trend, progress over the day, qualifying against the field, where your offs happen, and a practice plan built from your own best pieces of every corner.
 
 ![Car + track page](docs/cartrack.png)

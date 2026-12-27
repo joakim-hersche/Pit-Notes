@@ -86,6 +86,8 @@ function cornerStory(ci) {   // {ci, loss, split, phase, where, cause: {do, nums
   const where = phase ? `<b>${sdur(phase.v)} of the ${sdur(m.sloss)} is lost ${phase.where}</b> (${phase.sub})` : `The loss is spread over the corner (${sp})`;
   return {ci, loss: m.sloss, split, phase, where, cause};
 }
+const THISLAP = cap => { const t = INFO[A].src === 'norm' ? 'your normal lap' : 'this lap'; return cap ? t[0].toUpperCase() + t.slice(1) : t; };
+const ONLAP = () => INFO[A].src === 'norm' ? 'on your normal lap' : 'on this lap only';
 function planCause(ci) {   // no cause in the lap pair (or no pair): this lap against your own best piece of the corner (the practice plan's targets)
   const f = PLAN && (PLAN.corners || []).find(q => q.n === C[ci].n); if (!f) return null;
   if (f.kink && !NOREF) return null;   // with a lap pair the numbers decide (cornerStory); only "All my laps" has no pair to read
@@ -105,13 +107,13 @@ window.HL_SUP = new Set();   // plan corners whose headline the self-check suppr
 const hlOk = f => { const d = HLDIR[f.headline_kind]; return d != null && finite(f.typ) && finite(f.best) && (f.typ - f.best) * d > 0; };
 function thisLapLine(f, kc) {   // one short line: is THIS lap worse in the same thing as the headline?
   const K = f.headline_kind, s = S[A], P = kpOf(A, kc), r0 = Math.round; let worse = null, txt = '';
-  if (K === 'brake_late' || K === 'brake_early') { if (P.kink || peakBrake(s, P) < 10) return 'This lap: no real braking here.'; const v = P.kb * STEP, d = v - f.best; worse = K === 'brake_late' ? d <= -5 : d >= 5; txt = `This lap: brake point ${r0(v)} m.`; }
-  else if (K === 'apex' || K === 'flat' || K === 'carry') { const v = s.v[P.ka]; worse = f.best - v >= 1.5; txt = `This lap: speed at the apex ${r0(v)} km/h.`; }
-  else if (K === 'thr') { const v = (P.kt - P.ka) * STEP; worse = v - f.best >= 4; txt = `This lap: full throttle ${r0(v)} m after the apex.`; }
+  if (K === 'brake_late' || K === 'brake_early') { if (P.kink || peakBrake(s, P) < 10) return THISLAP(1) + ': no real braking here.'; const v = P.kb * STEP, d = v - f.best; worse = K === 'brake_late' ? d <= -5 : d >= 5; txt = `${THISLAP(1)}: brake point ${r0(v)} m.`; }
+  else if (K === 'apex' || K === 'flat' || K === 'carry') { const v = s.v[P.ka]; worse = f.best - v >= 1.5; txt = `${THISLAP(1)}: speed at the apex ${r0(v)} km/h.`; }
+  else if (K === 'thr') { const v = (P.kt - P.ka) * STEP; worse = v - f.best >= 4; txt = `${THISLAP(1)}: full throttle ${r0(v)} m after the apex.`; }
   else { const pci = C.findIndex(c => c.n === f.prev_n); if (pci < 0) return ''; const Q = kpOf(A, pci);
-    if (K === 'exit_thr') { const v = (Q.kt - Q.ka) * STEP; worse = v - f.best >= 3; txt = `This lap: full throttle ${r0(v)} m after the ${cLab(pci)} apex.`; }
-    else { const v = s.v[Q.ka]; worse = f.best - v >= 1.5; txt = `This lap: speed at the ${cLab(pci)} apex ${r0(v)} km/h.`; } }
-  return worse ? txt : 'This lap was already as good as your best piece here; the gap shows on your typical laps.';
+    if (K === 'exit_thr') { const v = (Q.kt - Q.ka) * STEP; worse = v - f.best >= 3; txt = `${THISLAP(1)}: full throttle ${r0(v)} m after the ${cLab(pci)} apex.`; }
+    else { const v = s.v[Q.ka]; worse = f.best - v >= 1.5; txt = `${THISLAP(1)}: speed at the ${cLab(pci)} apex ${r0(v)} km/h.`; } }
+  return worse ? txt : THISLAP(1) + ' was already as good as your best piece here; the gap shows on your typical laps.';
 }
 function planAdvice(ci) {   // the practice plan's headline verbatim (decided in bests.py from your typical laps vs your best piece), its typical-lap evidence, and one line about this lap
   const n = C[ci].n, f = PLAN && (PLAN.corners || []).find(q => q.headline && (q.n === n || (/^exit_/.test(q.headline_kind) && q.prev_n === n)));
@@ -127,11 +129,11 @@ function adviceFor(ci) {   // the one instruction for a corner: the plan's headl
   const m = DV && DV.cm[ci], st = m ? cornerStory(ci) : null;
   if (m && !NOREF && m.sloss < 0.05) {   // the corner after this one is a flat-out kink whose loss is the exit of this corner: one sentence for both
     const nx = (ci + 1) % NC, ns = nx !== ci ? cornerStory(nx) : null;
-    if (ns && ns.cause && ns.cause.prev === ci && (DV.cm[nx].sloss > 0.02 || (PLAN && (PLAN.corners || []).some(q => q.n === C[nx].n)))) return packAdvice(ci, ns.cause, 'reference', 'cr', `this lap vs ${tagOf(B)}`, st);
+    if (ns && ns.cause && ns.cause.prev === ci && (DV.cm[nx].sloss > 0.02 || (PLAN && (PLAN.corners || []).some(q => q.n === C[nx].n)))) return packAdvice(ci, ns.cause, 'reference', 'cr', `${THISLAP()} vs ${tagOf(B)}`, st);
   }
   const inPlan = !!(PLAN && (PLAN.corners || []).some(q => q.n === C[ci].n));   // a plan corner keeps its flat / exit advice even when this lap pair loses little there
-  let cause = st && st.cause && (m.sloss > 0.02 || (inPlan && (st.cause.flat || st.cause.prev != null))) ? st.cause : null, who = 'reference', cls = 'cr', refTxt = `this lap vs ${tagOf(B)}`;
-  if (!cause) { const p = inPlan ? planCause(ci) : null; if (p) { cause = p; who = p.prev != null ? 'reference' : 'your best piece'; cls = p.prev != null ? 'cr' : 'cb'; refTxt = p.prev != null ? 'this lap' : 'this lap vs your best piece of this corner'; } }
+  let cause = st && st.cause && (m.sloss > 0.02 || (inPlan && (st.cause.flat || st.cause.prev != null))) ? st.cause : null, who = 'reference', cls = 'cr', refTxt = `${THISLAP()} vs ${tagOf(B)}`;
+  if (!cause) { const p = inPlan ? planCause(ci) : null; if (p) { cause = p; who = p.prev != null ? 'reference' : 'your best piece'; cls = p.prev != null ? 'cr' : 'cb'; refTxt = p.prev != null ? THISLAP() : THISLAP() + ' vs your best piece of this corner'; } }
   if (!cause) return null;
   return packAdvice(ci, cause, who, cls, refTxt, st);
 }
@@ -158,12 +160,12 @@ function workOn() {   // THE next step, by priority: 1 consistency, 2 an unmet g
       'Why this one: you have a goal that is not met yet, so it comes before a one-lap difference.', sgo('corners', 'Open ' + esc(unmet.g.corner_label || 'goal') + ' in Corners', unmet.ci),
       met.length ? `${met.map(esc).join(', ')} goal met: tighten it or pick a new corner.` : '');
   }
-  if (wc.ci < 0) return mk('none', -1, NC && DV && !NOREF ? 'No corner is slower than the reference on this lap.' : '', '', '');
+  if (wc.ci < 0) return mk('none', -1, NC && DV && !NOREF ? `No corner is slower than the reference on ${THISLAP()}.` : '', '', '');
   const ci = wc.ci, kc = wc.kinkCi, ad = adviceFor(ci), ns = PLAN ? PLAN.sessions_considered || 1 : 1, f = wc.f, loss = f ? (f.loss != null ? f.loss : f.mean_loss) : 0;
   let why;
   const cell = (lab, val, sub, first) => `<div><small>${esc(lab)}${first ? ' · next step' : ''}</small><b>${val}</b><span>${sub}</span></div>`;
-  const cmpRows = [wc.src === 'pattern' ? cell(cLab(kc), `${loss.toFixed(2)} s`, `on a typical lap, last ${ns} session${ns > 1 ? 's' : ''}${PLAN.is_hint ? ' (early hint)' : ''}`, true) : cell(cLab(kc), sdur(DV.cm[kc].sloss), 'on this lap only', true)];
-  if (wc.pair >= 0 && wc.pair !== kc) cmpRows.push(cell(cLab(wc.pair), sdur(DV.cm[wc.pair].sloss), 'on this lap only', false));
+  const cmpRows = [wc.src === 'pattern' ? cell(cLab(kc), `${loss.toFixed(2)} s`, `on a typical lap, last ${ns} session${ns > 1 ? 's' : ''}${PLAN.is_hint ? ' (early hint)' : ''}`, true) : cell(cLab(kc), sdur(DV.cm[kc].sloss), ONLAP(), true)];
+  if (wc.pair >= 0 && wc.pair !== kc) cmpRows.push(cell(cLab(wc.pair), sdur(DV.cm[wc.pair].sloss), ONLAP(), false));
   why = `<div class="swc"><small>Why this corner</small><div class="swcr">${cmpRows.join('')}</div></div>` + (kc !== ci ? `<p class="sl">${esc(cLab(kc))} is a flat-out kink: the time is lost on the straight after it, which is the exit of ${esc(cLab(ci))}.</p>` : '') + (ad && ad.why ? `<p class="sl sdim">${esc(ad.why)}</p>` : '');
   const setg = `<button class="btn sgo" type="button" data-setgoal="${ci}">Set as goal</button>`;
   return mk(wc.src === 'pattern' ? 'plan' : 'corner', ci, ad ? ad.instr : `${cHead(ci)}: no clear cause, the loss is spread out.`, why,
@@ -222,7 +224,7 @@ function sumWhereHTML() {
   if (!NC || !DV) return '<p class="sl sdim">No corner definitions for this track, so no corner breakdown.</p>';
   const ref = INFO[B], virt = !!ref.virtual;
   if (NOREF) return fvtSummaryHTML();
-  let h = `<p class="sl sdim">This lap compared with <span class="cr">${esc(tagOf(B))} · ${fmt(INFO[B].time)}</span>${INFO[B].virtual ? ' (a made-up lap of your best pieces)' : ''}. Change it in the box at the top.</p>${fuelNote() ? `<p class="sl">${fuelNote()}</p>` : ''}`;
+  let h = `<p class="sl sdim">${THISLAP(1)} compared with <span class="cr">${esc(tagOf(B))} · ${fmt(INFO[B].time)}</span>${INFO[B].virtual ? ' (a made-up lap of your best pieces)' : ''}. Change it in the box at the top.</p>${fuelNote() ? `<p class="sl">${fuelNote()}</p>` : ''}`;
   const top = RANK.filter(ci => DV.cm[ci].sloss > 0.02).slice(0, 2), wcn = workCorner();
   [wcn.kinkCi, wcn.ci].forEach(c => { if (c >= 0 && !top.includes(c) && top.length < 3) top.push(c); });   // the Next-step corner is always in this list, so the two panels visibly connect
   if (!top.length) h += `<p class="sl"><b class="cg">Faster than the reference in every corner.</b> ${PICKS.some(q => INFO[q.i].time < INFO[A].time - 0.01) ? 'Pick a faster lap in the orange box at the top to find more time.' : 'This is your best so far.'}</p>`;
@@ -261,7 +263,7 @@ function sumGoalHTML() {
       ${all ? `<p class="sl sdim sall dx">${esc(all)}</p>` : ''}
       <div class="sgos">${g.id ? `<button class="btn sgo" type="button" data-gedit="${esc(g.id)}" title="Change the brake point, apex speed or throttle target of this goal">Edit target</button>` : ''}${sgo('corners', 'Lap by lap in Corners', r.ci)}</div></div>`;
   }).join('') + '</div>';
-  const w = workOn(), ci = w.ci, why = ci < 0 ? '' : w.kind === 'plan' ? 'it is the corner that keeps costing you time over your recent sessions' : w.kind === 'consist' ? 'it varies the most from lap to lap' : 'it is the biggest loss on this lap';
+  const w = workOn(), ci = w.ci, why = ci < 0 ? '' : w.kind === 'plan' ? 'it is the corner that keeps costing you time over your recent sessions' : w.kind === 'consist' ? 'it varies the most from lap to lap' : 'it is the biggest loss on ' + THISLAP();
   return `<p class="sl">No goal for the ${esc(shortCar(M.car))} here yet.</p><p class="sl sdim">A goal is one corner with a brake point, minimum speed or throttle point to hit lap after lap.</p>`
     + (ci >= 0 ? `<p class="sl"><b>Suggested corner:</b> ${w.head}, the same corner as the Next step: ${why}. Open it in Corners and press <b>Set as goal</b>.</p>` : '')
     + `<div class="sgos">${sgo('corners', ci >= 0 ? 'Set a goal for ' + esc(cLab(ci)) : 'Corners', ci >= 0 ? ci : null)}</div>` + statusHTML();
@@ -269,7 +271,7 @@ function sumGoalHTML() {
 defSheet('summary', 'Summary', () =>
   PNL('stiles', 'stiles', 'Session at a glance', {body: '<div id="sumTiles"></div>'}) +
   PNL('slap', 'slap', 'Next step', {body: '<div id="sumLap" class="sbody"></div>'}) +
-  PNL('swhere', 'swhere', 'Where the time is · this lap only', {body: '<div id="sumWhere" class="sbody"></div>'}) +
+  PNL('swhere', 'swhere', 'Where the time is', {body: '<div id="sumWhere" class="sbody"></div>'}) +
   PNL('scons', 'scons', 'Consistency', {body: '<div id="sumCons" class="sbody"></div>'}) +
   PNL('sgoal', 'sgoal', 'Goals', {body: '<div id="sumGoal" class="sbody"></div>'}), {
     init() {

@@ -52,7 +52,7 @@ function bindMapClick(gd) {
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
     if (!gd._fullLayout || !DV) return;
     const p = mapToData(gd, e);
-    for (let i = 0; i < NC; i++) { const q = CXY[i]; if (q.x != null && Math.hypot(q.x - p.x, q.y - p.y) < 14 * p.scale) { selectCorner(i); return; } }
+    for (let i = 0; i < NC; i++) { const q = CXY[i]; if (q.x != null && Math.hypot(q.x - p.x, q.y - p.y) < 14 * p.scale) { clickCorner(i, e); return; } }
     const a = S[A]; let best = 1e18, bk = -1;
     for (let k = 0; k < DV.n; k++) { if (a.x[k] == null) continue; const d = (a.x[k] - p.x) ** 2 + (a.y[k] - p.y) ** 2; if (d < best) { best = d; bk = k; } }
     if (bk >= 0) setCursor(bk * STEP);
@@ -62,7 +62,7 @@ function curMarkers(gd) {
   const c = cursorXY(cursorD), ix = gd._ix; if (!ix || ix.curA == null) return;
   Plotly.restyle(gd, {x: [[c.bx], [c.ax]], y: [[c.by], [c.ay]]}, [ix.curB, ix.curA]);
   if (gd.id === 'cmapg') {   // corner view: hide the cursor when it is outside the selected corner
-    const w = cornerWin(selC), inside = cursorD >= w.win0 * STEP && cursorD <= w.win1 * STEP;
+    const w = selWin(), inside = cursorD >= w.win0 * STEP && cursorD <= w.win1 * STEP;
     Plotly.restyle(gd, {visible: inside}, [ix.curB, ix.curA]);
   }
 }
@@ -80,7 +80,7 @@ defSheet('driver', 'Driver', () =>
     init() {
       this.syncAside(); this.cornTable();
       $('pb-dside').addEventListener('click', e => { const m = e.target.closest('.mom'); if (m) selectMoment(+m.dataset.mi, +m.dataset.mk); });
-      $('pb-corn').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c); });
+      $('pb-corn').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) clickCorner(+r.dataset.c, e); });
       $('dlaps').addEventListener('click', e => { const r = e.target.closest('.lap'); if (!r) return; pick(e.shiftKey || e.altKey || e.target.closest('.rb') ? 'B' : 'A', +r.dataset.i); });
       $('drefs').addEventListener('click', e => { if (e.target.closest('#drMore')) { DRALL = !DRALL; try { localStorage.setItem('ibt-all-refs', DRALL ? '1' : '0'); } catch (x) {} this.syncAside(); return; } const r = e.target.closest('.ref2'); if (r) pick(e.shiftKey ? 'A' : 'B', +r.dataset.i); });
       $('gnBtn').addEventListener('click', () => { GNORM = !GNORM; try { localStorage.setItem('ibt-gear-norm', GNORM ? '1' : '0'); } catch (e) {} refreshPair(); });
@@ -109,7 +109,7 @@ defSheet('driver', 'Driver', () =>
         <div class="secs">${(l.sectors || []).map((v, s) => `<span title="S${s + 1} ${v != null ? v.toFixed(3) : '–'}" style="background:${l.valid ? scol(v, s) : '#2a303b'};height:${l.valid ? (scol(v, s) === 'var(--best)' ? 9 : scol(v, s) === 'var(--gain)' ? 6 : 3) : 3}px"></span>`).join('')}</div>
         ${l.valid && !isClean(l) ? '<div class="fl" title="More than 5 % slower than your best lap: left out of averages, spreads and focus corners">slow lap · not used for averages</div>' : ''}${(l.flags || []).length ? `<div class="fl">${l.flags.map(esc).join(' · ')}</div>` : ''}${l.shift_summary ? `<div class="fl2" title="Upshifts: median RPM · early / late against the best upshift rpm measured from your full-throttle data (Technique sheet); the shift light where there is not enough data">upshifts at ${l.shift_summary.up_rpm_median != null ? l.shift_summary.up_rpm_median : '–'} rpm ·<span class="${l.shift_summary.up_early ? 'w' : ''}">${l.shift_summary.up_early == null ? '–' : l.shift_summary.up_early} early</span> · <span class="${l.shift_summary.up_late ? 'w' : ''}">${l.shift_summary.up_late == null ? '–' : l.shift_summary.up_late} late</span>${l.moments_count ? ` · <span class="w">${l.moments_count} moment${l.moments_count > 1 ? 's' : ''}</span>` : ''}</div>` : ''}</div>`).join('');
       const g = i => { const d = INFO[A].time - INFO[i].time; return `<span class="g ${d < 0 ? 'p' : ''}" title="Your selected lap (You) compared with this lap: + = you are slower">${Math.abs(d) < 0.0005 ? 'same' : 'you ' + (d > 0 ? '+' : '−') + Math.abs(d).toFixed(3) + ' s'}</span>`; };
-      const rlAll = refIdx.concat([A, B].filter((i, q, arr) => INFO[i].src === 'xs' && arr.indexOf(i) === q)), key = refKey(rlAll);
+      const rlAll = refIdx.concat([A, B].filter((i, q, arr) => ['xs', 'norm'].includes(INFO[i].src) && arr.indexOf(i) === q)), key = refKey(rlAll);
       const rl = DRALL ? rlAll : rlAll.filter(i => key.has(i) || i === A || i === B), more = rlAll.length - rl.length;
       $('drefs').innerHTML = (rl.length ? rl.map(i => `<div class="ref2 ${i === B ? 'sel' : ''} ${i === A ? 'you' : ''}" data-i="${i}" title="Click: set Reference · Shift-click: set You${INFO[i].virtual ? '\n' + esc(segSources(i)) : ''}"><span class="tagc">${esc(INFO[i].virtual ? vlabel(i) : INFO[i].src === 'xs' ? 'Other session' : tagOf(i))}</span><span></span><b>${fmt(INFO[i].time)}</b>${g(i)}<em>${esc(INFO[i].driver)} · ${esc(shortCar(INFO[i].car))} · ${esc(dShort(INFO[i].date))}${fuelTag(i)}${INFO[i].src === 'xs' ? ' · lap ' + esc(INFO[i].lap) : ''}${INFO[i].kind !== 'other' && INFO[i].car !== M.car && INFO[i].car_class && M.car_class && INFO[i].car_class !== M.car_class ? ` · <span class="w" title="Different car class: for interest only, not a target">${esc(INFO[i].car_class)}, other class</span>` : ''}</em></div>`).join('')
         : '<div class="mut" style="font-size:14px">No reference laps from other sessions yet.</div>')
@@ -123,7 +123,7 @@ defSheet('driver', 'Driver', () =>
       if (!this.built || !DV) return;
       if (SAMEPAIR()) {   // All my laps, looking at the fastest lap: its numbers in track order, and how much quicker it is than your typical lap
         let t = '<table class="tbl"><thead><tr><th class="l">Corner</th><th class="l" title="Segment time of your fastest lap against the median of your other clean laps">Fastest vs typical</th><th>Brake point m</th><th>Min speed km/h</th><th>Gear at apex</th><th title="Speed 100 m after the apex">Exit speed km/h</th><th title="Seconds from the apex until full throttle">Apex to full throttle s</th></tr></thead><tbody>';
-        C.forEach((c, ci) => { const m = DV.cm[ci]; t += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b>${focBadge(ci)} <span class="dim">${Math.round(c.apex_m)} m</span></td><td class="l">${(g => g == null ? '<span class="dim">–</span>' : Math.abs(g) < 0.005 ? 'same' : `<span class="${g > 0 ? 'cg' : 'cl'}">${Math.abs(g).toFixed(2)} s ${g > 0 ? 'faster' : 'slower'}</span>`)(fastGain(ci))}</td><td>${m.PA.kink ? '<span class="dim">no braking</span>' : Math.round(m.PA.kb * STEP)}</td><td class="cy">${n1(m.minA)}</td><td>${m.PA.gear == null ? '–' : m.PA.gear}</td><td>${n1(m.exA)}</td><td>${m.thrA.toFixed(2)}</td></tr>`; });
+        C.forEach((c, ci) => { const m = DV.cm[ci]; t += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(c.label)}</b>${focBadge(ci)} <span class="dim">${Math.round(c.apex_m)} m</span></td><td class="l">${(g => g == null ? '<span class="dim">–</span>' : Math.abs(g) < 0.005 ? 'same' : `<span class="${g > 0 ? 'cg' : 'cl'}">${Math.abs(g).toFixed(2)} s ${g > 0 ? 'faster' : 'slower'}</span>`)(fastGain(ci))}</td><td>${m.PA.kink ? '<span class="dim">no braking</span>' : Math.round(m.PA.kb * STEP)}</td><td class="cy">${n1(m.minA)}</td><td>${m.PA.gear == null ? '–' : m.PA.gear}</td><td>${n1(m.exA)}</td><td>${m.thrA.toFixed(2)}</td></tr>`; });
         $('ctbl').innerHTML = t + '</tbody></table>';
         return;
       }
@@ -131,13 +131,13 @@ defSheet('driver', 'Driver', () =>
       let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th class="l">Time vs ref</th><th>Brake point</th><th>Min speed km/h (you / ref)</th><th title="Both the same gear, or you / reference in bold when they differ">Gear at apex (you / ref)</th><th class="dx" title="Speed 100 m after the apex, you compared with the reference">Exit speed vs ref</th><th class="dx" title="Seconds from the apex until full throttle (you / ref)">Apex to full throttle s (you / ref)</th><th class="l dx">What changed</th></tr></thead><tbody>';
       for (const ci of RANK) {
         const m = cm[ci], bd = m.bd, ed = m.exA - m.exB;
-        h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)} <span class="dim">${Math.round(C[ci].apex_m)} m</span></td>
+        h += `<tr data-c="${ci}" class="${inSel(ci) ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)} <span class="dim">${Math.round(C[ci].apex_m)} m</span></td>
         <td class="l ${m.sloss > 0 ? 'cl' : 'cg'}" style="width:190px">${vsRef(m.sloss)}<span class="bar" style="width:${Math.abs(m.sloss) / maxL * 80}px;background:${m.sloss > 0 ? 'var(--loss)' : 'var(--gain)'}"></span></td>
         <td>${bdText(m, 1, 2)}</td>
         <td><span class="cy">${n1(m.minA)}</span> / <span class="cr">${n1(m.minB)}</span></td><td>${gearPair(m)}</td><td class="dx ${ed < 0 ? 'cl' : 'cg'}">${sgn(ed, 1)} km/h ${ed < 0 ? 'slower' : 'faster'}</td>
         <td class="dx"><span class="cy">${m.thrA.toFixed(2)}</span> / <span class="cr" ${m.thrB == null ? 'title="The reference has no pedal data (another driver, recorded live: speed only)"' : ''}>${m.thrB == null ? 'no data' : m.thrB.toFixed(2)}</span></td><td class="l ins dx">${insight(m)}</td></tr>`;
       }
-      $('ctbl').innerHTML = (fuelNote() ? `<div class="hint" style="padding:8px 12px 4px">${fuelNote()}</div>` : '') + h + '</tbody></table>';
+      $('ctbl').innerHTML = (GRP ? `<div class="hint" style="padding:8px 12px 4px">${grpLine()}</div>` : '') + (fuelNote() ? `<div class="hint" style="padding:8px 12px 4px">${fuelNote()}</div>` : '') + h + '</tbody></table>';
     }
   });
 // main references: your PB, your all-time optimal, and every other driver's best in this car (your brother); the rest behind a button
@@ -147,7 +147,7 @@ function refKey(list) {
   for (const i of list) {
     const r = INFO[i]; if (r.car !== M.car) continue;
     if (r.virtual) { if (r.kind === 'alltime' && r.driver === M.driver) key.add(i); continue; }
-    if (r.src === 'xs') continue;
+    if (r.src === 'xs' || r.src === 'norm') continue;
     if (best[r.driver] == null || r.time < INFO[best[r.driver]].time) best[r.driver] = i;
   }
   Object.values(best).forEach(i => key.add(i));
@@ -210,14 +210,18 @@ let GEARTX = -1;
 let GNORM = true; try { GNORM = localStorage.getItem('ibt-gear-norm') !== '0'; } catch (e) {}
 const GN = {};   // session slug -> {g, n} | null (too few laps) | undefined (not loaded yet)
 const GN_MIN = 3;   // clean laps needed to call something normal
+const midGear = a => { const m = median(a.filter(v => v > 0)); return m == null ? null : Math.floor(m + 0.5); };   // 2.5 becomes 3
+function typGear(list) {   // the usual gear at every point (recipe: typical.py); a shift (0) counts as the gear before it
+  const n = Math.min(...list.map(g => g.length)), f = list.map(g => { let p = 0; return g.slice(0, n).map(v => v > 0 ? p = v : p); });
+  return Array.from({length: n}, (_, k) => midGear(f.map(g => g[k])) || 0);
+}
 function commonGear(list) {
   if (list.length < GN_MIN) return null;
-  const n = Math.min(...list.map(g => g.length)), g = new Array(n);
-  for (let k = 0; k < n; k++) { const v = list.map(q => q[k]).filter(x => x > 0).sort((a, b) => a - b); g[k] = v.length ? v[v.length >> 1] : 0; }   // the middle value: always a gear really used, and no jumps when few laps differ
-  return {g, n: list.length, list};
+  return {g: typGear(list), n: list.length, list};
 }
 function normGear(i) {   // {g, n, list} of lap i's session, or null
   const l = INFO[i]; if (!l || l.virtual || noPedals(i)) return null;
+  if (l.src === 'norm') return GN[i] || null;   // already the middle gear of its laps
   const slug = l.src === 'session' ? D.slug : l.slug || l.session_slug; if (!slug) return null;
   if (slug in GN) return GN[slug];
   if (slug === D.slug) return GN[slug] = commonGear(CLEANI.map(q => S[q].gear).filter(Boolean));
@@ -277,13 +281,13 @@ reg('traces', 'driver', gd => {
     yTop -= h + gap;
   });
   lay.xaxis = Object.assign({}, AX, {anchor: 'y' + (rows.length > 1 ? rows.length : ''), range: [x0, x1], title: ttl('Distance (m)', 4), fixedrange: MOBILE});
-  C.forEach((c, i) => lay.annotations.push({xref: 'x', yref: 'paper', x: c.apex_m, y: 1, yanchor: 'bottom', yshift: 1, text: c.label, showarrow: false, font: {size: 11, color: i === selC ? '#ff8a95' : MUT}}));
+  C.forEach((c, i) => lay.annotations.push({xref: 'x', yref: 'paper', x: c.apex_m, y: 1, yanchor: 'bottom', yshift: 1, text: c.label, showarrow: false, font: {size: 11, color: inSel(i) ? '#ff8a95' : MUT}}));
   SECS.slice(1).forEach(s => { lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: s.r[0], x1: s.r[0], y0: 0, y1: 1, line: {color: '#2c333f', width: 1, dash: 'dot'}}); lay.annotations.push({xref: 'x', yref: 'paper', x: s.r[0], y: 1, yanchor: 'bottom', xanchor: 'left', xshift: 3, yshift: 14, text: s.label, showarrow: false, font: {size: 10, color: '#5d6575'}}); });
   const stI = [B, A].find(i => INFO[i].virtual);
   if (stI != null) C.slice(0, -1).forEach((c, j) => { const dv = (INFO[stI].stitched.boundary_dv_kmh || [])[j], big = dv != null && Math.abs(dv) > 3; lay.shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: c.seg_end_m, x1: c.seg_end_m, y0: 0, y1: 1, line: {color: big ? '#ff4d5e' : '#3a414d', width: 1, dash: 'dot'}}); });
   SHAPEBASE = lay.shapes.length;
   const m = NC ? DV.cm[selC] : null;
-  lay.shapes.push({type: 'rect', xref: 'x', yref: 'paper', x0: m ? C[selC].seg_start_m : 0, x1: m ? C[selC].seg_end_m : 0, y0: 0, y1: 1, fillcolor: 'rgba(255,77,94,.06)', line: {width: 0}, layer: 'below'});
+  lay.shapes.push({type: 'rect', xref: 'x', yref: 'paper', x0: m ? selSeg()[0] : 0, x1: m ? selSeg()[1] : 0, y0: 0, y1: 1, fillcolor: 'rgba(255,77,94,.06)', line: {width: 0}, layer: 'below'});
   const gi = rows.findIndex(r => r.key === 'gear'), ri = rows.findIndex(r => r.key === 'rpm');
   if (ri >= 0 && M.shift_rpm) lay.shapes.push({type: 'rect', xref: 'paper', yref: 'y' + (ri + 1), x0: 0, x1: 1, y0: M.shift_rpm, y1: M.shift_blink_rpm || M.redline_rpm || M.shift_rpm + 500, fillcolor: 'rgba(245,208,32,.12)', line: {width: 0}, layer: 'below'});
   if (MOM && MOM.i === A && momentsOf(A)[MOM.k]) {
@@ -340,8 +344,8 @@ reg('traces', 'driver', gd => {
   },
   onCorner(gd) {
     if (!gd._fullLayout || !NC) return;
-    const u = {}; u[`shapes[${SHAPEBASE}].x0`] = C[selC].seg_start_m; u[`shapes[${SHAPEBASE}].x1`] = C[selC].seg_end_m;
-    C.forEach((c, i) => { u[`annotations[${i}].font.color`] = i === selC ? '#ff8a95' : MUT; });
+    const u = {}; u[`shapes[${SHAPEBASE}].x0`] = selSeg()[0]; u[`shapes[${SHAPEBASE}].x1`] = selSeg()[1];
+    C.forEach((c, i) => { u[`annotations[${i}].font.color`] = inSel(i) ? '#ff8a95' : MUT; });
     Plotly.relayout(gd, u);
   }
 });
@@ -362,7 +366,7 @@ function mapTraces(gd, full) {
   add('ref', {x: b.x, y: b.y, mode: 'lines', line: {color: MAPMODE === 'laps' ? CB : 'rgba(255,255,255,.55)', width: full ? (MAPMODE === 'laps' ? 2 : 1) : 1}});
   add('you', youTrace(a, full ? 4.2 : 3));
   add('corn', {x: CXY.map(q => q.x), y: CXY.map(q => q.y), mode: full ? 'markers+text' : 'markers', text: C.map(c => c.label), textposition: 'top center', textfont: {size: full ? 11 : 9, color: '#c9ced8'},
-    marker: {size: full ? 7 : 4, color: C.map((c, i) => i === selC ? LOSS : '#0a0c10'), line: {color: C.map((c, i) => i === selC ? LOSS : MUT), width: 1.5}}});
+    marker: {size: full ? 7 : 4, color: C.map((c, i) => inSel(i) ? LOSS : '#0a0c10'), line: {color: C.map((c, i) => inSel(i) ? LOSS : MUT), width: 1.5}}});
   const c = cursorXY(cursorD);
   add('curB', {x: [c.bx], y: [c.by], mode: 'markers', marker: {size: full ? 11 : 8, color: CB, line: {color: '#fff', width: 1.5}}});
   add('curA', {x: [c.ax], y: [c.ay], mode: 'markers', marker: {size: full ? 15 : 11, color: 'rgba(0,0,0,0)', line: {color: CA, width: 3}}});
@@ -390,7 +394,7 @@ function mapRender(full, cfg) {
 const MAPHOOKS = {
   onCursor: curMarkers, onResize: mapRefit,
   onRange(gd) { if (!gd._fullLayout) return; const h = hlXY(); Plotly.restyle(gd, {x: [h.x], y: [h.y]}, [gd._ix.hl]); const [bb, pad] = xrangeBB(); mapFit(gd, bb, pad); },
-  onCorner(gd) { if (!gd._fullLayout) return; Plotly.restyle(gd, {'marker.color': [C.map((c, i) => i === selC ? LOSS : '#0a0c10')], 'marker.line.color': [C.map((c, i) => i === selC ? LOSS : MUT)]}, [gd._ix.corn]); }
+  onCorner(gd) { if (!gd._fullLayout) return; Plotly.restyle(gd, {'marker.color': [C.map((c, i) => inSel(i) ? LOSS : '#0a0c10')], 'marker.line.color': [C.map((c, i) => inSel(i) ? LOSS : MUT)]}, [gd._ix.corn]); }
 };
 reg('map', 'driver', mapRender(true, Object.assign({}, CFGS, {scrollZoom: !MOBILE})), {
   geo: true, bind(gd) { bindMapClick(gd); gd.on('plotly_relayout', ev => { if (ev['xaxis.range[0]'] !== undefined) gd._mv = {xr: [ev['xaxis.range[0]'], ev['xaxis.range[1]']], yr: [ev['yaxis.range[0]'], ev['yaxis.range[1]']]}; }); },
