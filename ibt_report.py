@@ -412,9 +412,7 @@ def find_laps(f: IBT, track_len: float, sector_pcts: list[float]) -> list[dict]:
             lp["flags"].append("implausible time")
             lp["complete"] = False
         del lp["base_ok"]
-        # "timing mismatch" is informational: a small systematic offset vs LapLastLapTime on
-        # real files must not invalidate otherwise clean laps.
-        lp["valid"] = bool(lp["complete"] and not [f for f in lp["flags"] if f != "timing mismatch"])
+        lp["valid"] = lap_valid(lp)
     return laps
 
 
@@ -462,6 +460,36 @@ def resample_lap(f: IBT, lap: dict, track_len: float, step: float, x: np.ndarray
         if mx.size:  # lock-to-lock range, radians: steering as a share of full lock
             ser["strpct"] = _round(ch("SteeringWheelAngle") / float(np.median(mx)) * 100, 1)
     return ser
+
+
+def lap_valid(lp: dict) -> bool:
+    """Complete and without any flag. A lap whose time disagrees with iRacing's ("timing mismatch") does not count either: which time is right is
+    unknown (user's decision, 2026-12-27; same rule in the iPhone app). It stays in the lap list with its flag."""
+    return bool(lp.get("complete", True) and not lp.get("flags"))
+
+
+def score_laps(laps: list[dict], has_sectors: bool) -> dict:
+    """Set laps[].clean from laps[].valid (shared "typical pace" definition, see CLEAN_PCT); returns the session's numbers made from the valid laps."""
+    ok = [lp for lp in laps if lp["valid"]]
+    best = min((lp["time"] for lp in ok), default=None)
+    for lp in laps:
+        lp["clean"] = bool(lp["valid"] and lp["time"] <= CLEAN_PCT * best)
+    return {"laps_valid": len(ok), "best": best, "best_sectors": [min(col) for col in zip(*(lp["sectors"] for lp in ok))] if ok and has_sectors else None}
+
+
+def rescore_shared(s: dict) -> None:
+    """A teammate's file keeps the marks of the app version that made it: apply today's rule for valid and clean laps."""
+    m, laps = s["meta"], s["laps"]
+    if all(lp["valid"] == lap_valid(lp) for lp in laps):
+        return
+    for lp in laps:
+        lp["valid"] = lap_valid(lp)
+    m.update(score_laps(laps, bool(m.get("sectors"))))
+    m["theoretical"] = mini_sector_best(laps, s["series"], m["track_len_m"])
+    st = m.get("stint")
+    if st:
+        fuel = {r["lap"]: r.get("fuel_start_l") for r in st["laps"]}
+        m["stint"] = analysis.stint(laps, [fuel.get(lp["lap"]) for lp in laps], st.get("tank_l"), st["fuel_effect_s_per_l"])
 
 
 def mini_sector_best(laps: list[dict], series: list[dict], track_len: float, n: int = MINI_SECTORS):
@@ -698,22 +726,7 @@ def process_file(path: Path, step: float, ideal: bool = True) -> list[dict]:
             continue
         meta = session_meta(f, snum)
         meta["track_len_m"] = L
-        valid = [lp["time"] for lp in s_laps if lp["valid"]]
-        best_secs = None
-        if valid and meta["sectors"]:
-            vs = [lp["sectors"] for lp in s_laps if lp["valid"]]
-            best_secs = [min(col) for col in zip(*vs)]
-        best_v = min(valid) if valid else None
-        for lp in s_laps:   # shared "typical pace" definition, see CLEAN_PCT
-            lp["clean"] = bool(lp["valid"] and best_v is not None and lp["time"] <= CLEAN_PCT * best_v)
-        meta.update(
-            laps_total=len(s_laps),
-            laps_valid=len(valid),
-            best=min(valid) if valid else None,
-            best_any=min(lp["time"] for lp in s_laps),
-            theoretical=None,
-            best_sectors=best_secs,
-        )
+        meta.update(score_laps(s_laps, bool(meta["sectors"])), laps_total=len(s_laps), best_any=min(lp["time"] for lp in s_laps), theoretical=None)
         track = ideal_line_for(meta, f, s_laps, x, y) if ideal else {"status": "Ideal line disabled (--no-ideal)."}
         series = [resample_lap(f, lp, L, step, x, y) for lp in s_laps]
         thr_all, brk_all = _pedals(f)
@@ -1324,6 +1337,8 @@ def main(argv=None) -> int:
                 print(f"  ! {p.name}: attempt info skipped: {e}", file=sys.stderr)
         new_slugs = []
         for s in found:
+            if s["meta"].get("shared"):
+                rescore_shared(s)
             s["slug"] = lib.claim_slug(s["slug"], p)
             lib.apply_template(s)
             for ser in s["series"]:

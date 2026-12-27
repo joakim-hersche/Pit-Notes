@@ -545,17 +545,18 @@ def stints(m: dict) -> list[dict]:
     return out
 
 
-def normal_sources(sessions: list[dict], sig: str, n_corners: int) -> dict:
+def normal_sources(sessions: list[dict]) -> dict:
     """{slug: {driver: {slugs, stints: [{slug, a, b, n, no}]}}} for one track and car: the files whose clean laps make up each driver's normal lap on
     that session's page, never from more than one event. That driver's laps of the same event if there are enough, else of his event closest in
-    time. stints = those with enough clean laps for a normal lap of their own, no = their number in that event."""
+    time. stints = those with enough clean laps for a normal lap of their own, no = their number in that event; empty when the
+    event is one stint only. Clean laps come from lap_list."""
     events: dict = {}
     for m in sessions:
-        rows = _lap_rows(m, sig, n_corners)
+        clean = [lp["time"] for lp in m.get("lap_list") or [] if lp.get("clean")]
         e = events.setdefault((m["driver"], _event_key(m)), {"slugs": [], "laps": [], "at": m.get("sort_key") or ""})
-        if rows and rows[0]:
+        if clean:
             e["slugs"].append(m["slug"])
-            e["laps"] += [sum(t) for _, t, _ in rows[0]]
+            e["laps"] += clean
     own: dict = {}
     for (drv, key), e in events.items():
         if len(e["laps"]) >= NORMAL_MIN:
@@ -565,7 +566,7 @@ def normal_sources(sessions: list[dict], sig: str, n_corners: int) -> dict:
         for e in evs.values():
             e["slugs"].sort(key=lambda s: recs[s].get("sort_key") or "")
             sts = [dict(st, slug=s) for s in e["slugs"] for st in stints(recs[s]) if st["n"]]
-            e["stints"] = [dict(st, no=i) for i, st in enumerate(sts, 1) if st["n"] >= NORMAL_MIN]
+            e["stints"] = [dict(st, no=i) for i, st in enumerate(sts, 1) if st["n"] >= NORMAL_MIN and len(sts) > 1]
         top = min(e["typ"] for e in evs.values())
         for key in [k for k, e in evs.items() if e["typ"] > top * NORMAL_SLOW]:
             evs[key]["slow"] = True
@@ -613,7 +614,7 @@ def analyze_track(lib, tid, cs: list[dict], tmpl, track_meta: dict) -> dict:
             "sort_key": m.get("sort_key"), "ev": _event_key(m)})
     normal: dict = {}
     for car in {k[0] for k in sess_by_key}:
-        normal.update(normal_sources([m for (c, _), ms in sess_by_key.items() if c == car for m in ms], sig, len(cs)))
+        normal.update(normal_sources([m for (c, _), ms in sess_by_key.items() if c == car for m in ms]))
     out["sessions"].sort(key=lambda r: r["sort_key"] or "")
     for r in out["sessions"]:
         r.pop("sort_key")

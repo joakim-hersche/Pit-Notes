@@ -3849,7 +3849,7 @@ function normHTML(which) {   // block in the You / Compared with menus
     const away = si.ev !== (sessMeta(D.slug) || {}).ev;   // not in this event: a stand-in
     return `<div class="dim" style="padding:4px 9px 0;font-size:12px">${isMe(d) ? 'Your normal lap' : esc(firstName(d)) + "'s normal lap"}${away ? ` (${esc(si.session_type || '')} ${esc(dShort(si.date))}, the closest in time)` : ''}</div><div class="qp">`
       + b(0, normWhole(d), `The middle value of all clean laps ${isMe(d) ? 'you' : d} drove in this event, all stints together`)
-      + (src.stints.length > 1 || src.slugs.length > 1 ? src.stints.map(s => b(s.no, `Stint ${s.no}`, `Laps ${s.a} to ${s.b}: the middle value of ${s.n} clean laps`)).join('') : '') + '</div>';
+      + src.stints.map(s => b(s.no, `Stint ${s.no}`, `Laps ${s.a} to ${s.b}: the middle value of ${s.n} clean laps`)).join('') + '</div>';   // none when the event is one stint
   };
   return `<h4>Normal laps <span class="dim" style="text-transform:none;letter-spacing:0">(what you usually do, not one best lap)</span></h4>`
     + (p ? `<button type="button" class="brw" data-np="1">${esc(normWho(p[0]))} vs ${esc(firstName(p[1]))} · both normal laps, ${normWhole(p[0]).toLowerCase()}</button>` : '')
