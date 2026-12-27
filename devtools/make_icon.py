@@ -1,10 +1,9 @@
-"""Build coach.ico (the Pit Notes icon): a chicane seen from above with the racing line and both apexes marked.
+"""Build coach.ico (the Pit Notes icon): a page of notes as five bars, the last two in the app's colours (blue = you, orange = reference).
 
-Dev tool, needs numpy, scipy and PySide6 (QtSvg). Run from the project root:  python devtools/make_icon.py
-The track and the line are computed, not drawn by hand: the line is a smooth curve from the outside of the entry over
-both inside kerbs to the outside of the exit, pulled part of the way back to the middle of the track (FOLLOW) so it
-follows the bends instead of cutting straight across. Small sizes get their own, simpler drawing (no kerbs, thicker
-line): a scaled-down 256 px drawing is unreadable at 32 px.
+Dev tool, needs PySide6. Run from the project root:  python devtools/make_icon.py
+The bars are drawn as shapes, so every size is sharp. From 64 px up they have the proportions of the 1024 px original. Smaller
+sizes have their own bars on whole pixels (GRID), a bit larger in the tile: scaled down, the bars and gaps would blur together.
+Also writes devtools/icon_ios_1024.png: full square without transparency, because iOS rounds the corners itself.
 """
 from __future__ import annotations
 
@@ -12,87 +11,38 @@ import struct
 import sys
 from pathlib import Path
 
-import numpy as np
-from scipy.interpolate import CubicSpline
-
 ROOT = Path(__file__).resolve().parent.parent
-W = 64.0            # track width in the 256 px drawing
-SHIFT, SHARP = 56.0, 30.0   # how far the chicane jinks sideways (px) and how sharp the bends are
-FOLLOW = 0.55       # 1 = straightest line through the chicane, 0 = the middle of the track
-BG, ASPHALT, EDGE, KERB, WHITE, BLUE, PURPLE = "#0a0c0f", "#1d2228", "#e9edf2", "#e5484d", "#f4f6f8", "#3b9bff", "#b48cff"
+BG, WHITE, GREY, DARK, BLUE, ORANGE = "#0b0c0e", "#eef0f3", "#4a505a", "#343a43", "#5c9fe0", "#e58d50"
+CORNER = 230 / 1024     # corner radius of the tile, as a share of its size
+# bars of the 1024 px original: x, y, width, height, corner radius, colour
+BARS = ((212, 236, 360, 96, 28, WHITE), (212, 372, 600, 66, 22, GREY), (212, 470, 600, 66, 22, DARK),
+        (212, 584, 600, 92, 28, BLUE), (212, 712, 468, 92, 28, ORANGE))
+# the same for the small sizes, in real pixels (16 px has no room for the second grey bar)
+GRID = {
+    48: ((10, 9, 17, 5, 1.5, WHITE), (10, 16, 28, 3, 1, GREY), (10, 21, 28, 3, 1, DARK), (10, 26, 28, 5, 1.5, BLUE), (10, 33, 22, 5, 1.5, ORANGE)),
+    32: ((6, 5, 12, 4, 1, WHITE), (6, 11, 20, 2, 0.5, GREY), (6, 15, 20, 2, 0.5, DARK), (6, 19, 20, 3, 1, BLUE), (6, 24, 16, 3, 1, ORANGE)),
+    24: ((5, 4, 8, 3, 0.7, WHITE), (5, 8, 14, 2, 0.5, GREY), (5, 11, 14, 2, 0.5, DARK), (5, 14, 14, 3, 0.7, BLUE), (5, 18, 11, 3, 0.7, ORANGE)),
+    16: ((3, 3, 6, 2, 0, WHITE), (3, 6, 10, 1, 0, GREY), (3, 8, 10, 2, 0, BLUE), (3, 11, 8, 2, 0, ORANGE)),
+}
 SIZES = (256, 128, 64, 48, 32, 24, 16)
 
 
-def _centre(x: np.ndarray) -> np.ndarray:
-    """y of the middle of the track: low on the left, jinks up, high on the right."""
-    return 128 + SHIFT * np.tanh((128 - x) / SHARP)
-
-
-def _geometry() -> dict:
-    x = np.linspace(-90, 346, 2401)
-    mid = np.c_[x, _centre(x)]
-    d = np.gradient(mid, axis=0)
-    sp = np.hypot(*d.T)
-    t = d / sp[:, None]
-    right = np.c_[-t[:, 1], t[:, 0]]                    # right of travel (travel = left to right, y down)
-    dd = np.gradient(d, axis=0)
-    k = (d[:, 0] * dd[:, 1] - d[:, 1] * dd[:, 0]) / sp ** 3
-    h = len(x) // 2
-    i1, i2 = int(np.argmax(np.abs(k[:h]))), h + int(np.argmax(np.abs(k[h:])))
-    a = W / 2 - 9
-    # outside - inside kerb - inside kerb - outside (first bend turns left, second right)
-    key = np.array([mid[0] + right[0] * a, mid[i1] - right[i1] * a, mid[i2] + right[i2] * a, mid[-1] - right[-1] * a])
-    ch = np.r_[0, np.cumsum(np.hypot(*np.diff(key, axis=0).T))]
-    line = CubicSpline(ch, key, bc_type=((1, (1.0, 0)), (1, (1.0, 0))))(np.linspace(0, ch[-1], 2401))
-    yc = _centre(line[:, 0])
-    line = np.c_[line[:, 0], yc + (line[:, 1] - yc) * FOLLOW]
-    apex = [line[int(np.argmin(np.abs(line[:, 0] - key[q, 0])))] for q in (1, 2)]
-    j1 = int(np.argmin(np.hypot(*(line - apex[0]).T)))
-    return {"mid": mid, "right": right, "i": (i1, i2), "line": line, "apex": apex, "j1": j1}
-
-
-def _path(p: np.ndarray, step: int = 30) -> str:
-    return "M" + " L".join(f"{a:.1f} {b:.1f}" for a, b in p[::step])
-
-
-def svg(size: int) -> str:
-    """The drawing for one icon size, in a 256 px coordinate system, without the rounded tile (added when rendering)."""
-    g = _geometry()
-    big = size >= 64
-    lw, dia, edge = (14, 26, 4) if big else (26, 44, 0) if size >= 32 else (36, 0, 0)
-    mid = _path(g["mid"])
-    o = f'<rect width="256" height="256" fill="{BG}"/>'
-    if edge:
-        o += f'<path d="{mid}" fill="none" stroke="{EDGE}" stroke-width="{W + 2 * edge}"/>'
-    o += f'<path d="{mid}" fill="none" stroke="{ASPHALT}" stroke-width="{W if big else W + 14}"/>'
-    if big:
-        for i, side in zip(g["i"], (-1, 1)):
-            s = slice(max(i - 260, 0), i + 260)
-            kp = _path(g["mid"][s] + g["right"][s] * side * (W / 2 + 5), 8)
-            o += f'<path d="{kp}" fill="none" stroke="{KERB}" stroke-width="13"/>'
-            o += f'<path d="{kp}" fill="none" stroke="{WHITE}" stroke-width="13" stroke-dasharray="14 14"/>'
-    o += f'<path d="{_path(g["line"][g["j1"]:])}" fill="none" stroke="{WHITE}" stroke-width="{lw}" stroke-linejoin="round"/>'
-    o += f'<path d="{_path(g["line"][:g["j1"] + 1])}" fill="none" stroke="{BLUE}" stroke-width="{lw}" stroke-linejoin="round"/>'
-    for p in g["apex"] if dia else []:
-        o += (f'<rect x="{p[0] - dia / 2:.1f}" y="{p[1] - dia / 2:.1f}" width="{dia}" height="{dia}" '
-              f'transform="rotate(45 {p[0]:.1f} {p[1]:.1f})" fill="{PURPLE}" stroke="{BG}" stroke-width="{5 if big else 7}"/>')
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">{o}</svg>'
-
-
-def render(size: int) -> bytes:
-    """PNG bytes of one size: the drawing clipped to a rounded tile on a transparent background."""
-    from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt
-    from PySide6.QtGui import QImage, QPainter, QPainterPath
-    from PySide6.QtSvg import QSvgRenderer
-    img = QImage(size, size, QImage.Format_ARGB32)
-    img.fill(Qt.transparent)
+def render(size: int, square: bool = False) -> bytes:
+    """PNG bytes of one size: the bars on a rounded tile with transparent corners, or on a full square without transparency."""
+    from PySide6.QtCore import QBuffer, QIODevice, QRectF, Qt
+    from PySide6.QtGui import QColor, QImage, QPainter
+    img = QImage(size, size, QImage.Format_RGB32 if square else QImage.Format_ARGB32)
+    img.fill(QColor(BG) if square else Qt.transparent)
     p = QPainter(img)
     p.setRenderHint(QPainter.Antialiasing)
-    clip = QPainterPath()
-    r = size * 58 / 256
-    clip.addRoundedRect(QRectF(0, 0, size, size), r, r)
-    p.setClipPath(clip)
-    QSvgRenderer(QByteArray(svg(size).encode())).render(p, QRectF(0, 0, size, size))
+    p.setPen(Qt.NoPen)
+    if not square:
+        p.setBrush(QColor(BG))
+        p.drawRoundedRect(QRectF(0, 0, size, size), size * CORNER, size * CORNER)
+    bars, k = (GRID[size], 1) if size in GRID else (BARS, size / 1024)
+    for x, y, w, h, r, colour in bars:
+        p.setBrush(QColor(colour))
+        p.drawRoundedRect(QRectF(x * k, y * k, w * k, h * k), r * k, r * k)
     p.end()
     buf = QBuffer()
     buf.open(QIODevice.WriteOnly)
@@ -119,6 +69,7 @@ def main() -> int:
     (ROOT / "devtools" / "icon_256.png").write_bytes(pngs[256])
     for s in (48, 32, 16):
         (ROOT / "devtools" / f"icon_{s}.png").write_bytes(pngs[s])
+    (ROOT / "devtools" / "icon_ios_1024.png").write_bytes(render(1024, square=True))
     print(f"coach.ico written: sizes {', '.join(map(str, SIZES))}")
     del app
     return 0

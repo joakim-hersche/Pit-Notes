@@ -805,6 +805,17 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             return self.wfile.write(body)
+        if u.path == "/favicon.ico":                 # icon of the app window (browsers ask for it by themselves)
+            ico = R.SCRIPT_DIR / "coach.ico"
+            if not ico.is_file():
+                return self.send_error(404)
+            body = ico.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/x-icon")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         if PL and u.path in ("/race", "/race/", "/race.html"):  # race planner (stints, drivers, fuel)
             body = (R.SCRIPT_DIR / "race_planner.html").read_text(encoding="utf-8").replace("</body>", '<script src="/coach_ui.js"></script></body>').encode()
             self.send_response(200)
