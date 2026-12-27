@@ -565,7 +565,7 @@ def team_info() -> dict:
     if not TEAM or not TEAM.repo_url():
         return {"on": False}
     s = TEAM.state()
-    return {"on": True, **SYNC, **{k: s.get(k) for k in ("updated", "error", "sent", "received", "version", "app", "auth", "account")}}
+    return {"on": True, **SYNC, **{k: s.get(k) for k in ("updated", "error", "sent", "received", "version", "app", "auth", "account")}, "installed": TEAM._version(R.SCRIPT_DIR), "published": TEAM._version(TEAM.CLONE / "app")}
 
 
 TEAM_POLL_S = 600.0          # how often a teammate's new sessions are looked for while iRacing is closed
@@ -614,7 +614,7 @@ def _team_sync(port: int, auto: bool = False) -> None:
             if p.wait() and not auto and not TEAM.state().get("error"):
                 TEAM.set_state(error="The update failed. Show log has the details.")
         if res.get("app") and not auto and res.get("iracing"):
-            TEAM.set_state(error="Laps are up to date. A new app version is ready: close iRacing and press Update again.")
+            TEAM.set_state(error="Laps are up to date. A new app version is ready: close iRacing and press Update app again.")
         elif res.get("app") and not auto:
             SYNC["step"] = "Installing the new version"
             TEAM.start_detached([_python_exe(), str(R.SCRIPT_DIR / "teamsync.py"), "--apply", "--pid", str(os.getpid()), "--port", str(port)])

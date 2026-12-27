@@ -72,7 +72,7 @@ function cornerTableHTML(ci, m) {
   if (yb || rb) rows.push(['Speed at brake', a.v[PA.kb], b.v[PB.kb], a.v[PA.kb] - b.v[PB.kb], ' km/h', true, 1, T && T.entry_kmh != null ? T.entry_kmh.toFixed(0) + ' km/h' : '']);
   if (yb || rb) rows.push(['Peak brake', mx(a.brk, PA.kb, PA.ka), noPedals(B) ? '–' : mx(b.brk, PB.kb, PB.ka), null, ' %', true, 0, '']);
   rows.push(['Apex (min speed)', a.v[PA.ka], b.v[PB.ka], a.v[PA.ka] - b.v[PB.ka], ' km/h', true, 1, T && T.apex_kmh != null ? T.apex_kmh.toFixed(1) + ' km/h' : '']);
-  rows.push(['Gear at apex', PA.gear == null ? '–' : '' + PA.gear, PB.gear == null ? '–' : '' + PB.gear, PA.gear != null && PB.gear != null ? PA.gear - PB.gear : null, '', null, 0, T && T.gear != null ? 'gear ' + T.gear : '']);
+  rows.push(['Gear at apex', ordinal(PA.gear), ordinal(PB.gear), PA.gear != null && PB.gear != null ? PA.gear - PB.gear : null, '', null, 0, T && T.gear != null ? 'gear ' + T.gear : '']);
   rows.push(['Apex position', Math.round(PA.ka * STEP) + ' m', Math.round(PB.ka * STEP) + ' m', (PA.ka - PB.ka) * STEP, ' m', null, 0, '']);
   rows.push(['Apex → full throttle', m.thrA, m.thrB == null ? '–' : m.thrB, m.thrB == null ? null : m.thrA - m.thrB, ' s', false, 2, T && T.thr_after_apex_s != null ? T.thr_after_apex_s.toFixed(2) + ' s' : '']);
   rows.push(['Exit (apex +100 m)', v100(a, PA), v100(b, PB), v100(a, PA) - v100(b, PB), ' km/h', true, 1, T && T.exit_kmh != null ? T.exit_kmh.toFixed(0) + ' km/h' : '']);
@@ -82,6 +82,7 @@ function cornerTableHTML(ci, m) {
     let cls = '', txt = '';
     if (d !== null) { txt = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(dp) + u; if (hb !== null && Math.abs(d) > 1e-6) cls = ((d > 0) === hb) ? 'cg' : 'cl'; }
     if (txt && cls) txt += cls === 'cg' ? ' better' : ' worse';   // gain / loss never by colour alone
+    if (nm === 'Gear at apex' && d !== null) txt = d ? `${Math.abs(d)} ${d > 0 ? 'higher' : 'lower'}` : 'same';
     if (nm.startsWith('Brake point') && d) { txt = 'you brake ' + Math.abs(d).toFixed(0) + ' m ' + (d < 0 ? 'earlier' : 'later'); cls = d < 0 ? 'cl' : 'cg'; }
     return `<tr${CT_ESS.includes(nm) ? '' : ' class="dx"'}><td>${nm}</td><td class="cy">${f(x, dp, u)}</td><td class="cr">${f(y, dp, u)}</td><td class="${cls}">${txt || '<span class="dim">–</span>'}</td>${T ? `<td class="cb">${tgt || ''}</td>` : ''}</tr>`;
   };

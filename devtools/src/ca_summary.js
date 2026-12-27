@@ -217,7 +217,7 @@ function sumWhereHTML() {
   if (!NC || !DV) return '<p class="sl sdim">No corner definitions for this track, so no corner breakdown.</p>';
   const ref = INFO[B], virt = !!ref.virtual;
   if (NOREF) return fvtSummaryHTML();
-  let h = `<p class="sl sdim">This lap compared with <span class="cr">${esc(tagOf(B))} · ${fmt(INFO[B].time)}</span>${INFO[B].virtual ? ' (a made-up lap of your best pieces)' : ''}. Change it in the box at the top.</p>`;
+  let h = `<p class="sl sdim">This lap compared with <span class="cr">${esc(tagOf(B))} · ${fmt(INFO[B].time)}</span>${INFO[B].virtual ? ' (a made-up lap of your best pieces)' : ''}. Change it in the box at the top.</p>${fuelNote() ? `<p class="sl">${fuelNote()}</p>` : ''}`;
   const top = RANK.filter(ci => DV.cm[ci].sloss > 0.02).slice(0, 2), wcn = workCorner();
   [wcn.kinkCi, wcn.ci].forEach(c => { if (c >= 0 && !top.includes(c) && top.length < 3) top.push(c); });   // the Next-step corner is always in this list, so the two panels visibly connect
   if (!top.length) h += `<p class="sl"><b class="cg">Faster than the reference in every corner.</b> ${PICKS.some(q => INFO[q.i].time < INFO[A].time - 0.01) ? 'Pick a faster lap in the orange box at the top to find more time.' : 'This is your best so far.'}</p>`;

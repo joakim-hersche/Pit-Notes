@@ -58,18 +58,19 @@
     if (!TM.updated) return 'Gets the newest app and your teammate\'s laps, and uploads yours. After the first time, laps are shared by themselves.';
     const n = (k, w) => `${k} session${k === 1 ? '' : 's'} ${w}`, p = [TM.sent ? n(TM.sent, 'uploaded') : '', TM.received ? n(TM.received, 'received') : ''].filter(Boolean);
     const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], u = TM.updated;   // '2026-12-26 23:48' -> 26.Dec 23:48
-    return `${TM.app ? 'A new version is ready. ' : ''}Last update ${u.slice(8, 10)}.${M[+u.slice(5, 7) - 1]} ${u.slice(11)}: ${p.length ? p.join(', ') : 'no new laps'}.`;
+    return `${TM.app ? 'A new version is ready: click Update app. ' : TM.published && TM.published === TM.installed ? 'You have the newest version. ' : ''}Last checked ${u.slice(8, 10)}.${M[+u.slice(5, 7) - 1]} ${u.slice(11)}: ${p.length ? p.join(', ') : 'no new laps'}.`;
   }
   function teamRender() {
     upd.hidden = !(TM && TM.on); if (upd.hidden) return;
-    upd.textContent = TM.running ? 'Updating…' : TM.error ? 'Update: see here' : TM.app ? 'Update ready' : 'Update'; upd.title = teamText();
-    upd.style.color = TM.error && !TM.running ? '#ffc24d' : '';
+    upd.textContent = TM.running ? 'Updating…' : TM.error ? 'Update app: see here' : TM.app ? 'Update app: new version' : 'Update app'; upd.title = teamText();
+    upd.style.color = TM.error && !TM.running ? '#ffc24d' : TM.app && !TM.running ? '#2fd27c' : '';
   }
   function teamLoad() { return api('GET', '/api/team').then(j => { TM = j && 'on' in j ? j : null; teamRender(); render(); }).catch(() => {}); }
   let TACC = '';
   function teamStart(account) { if (!TM || TM.running) return; TM.running = true; TM.step = 'Starting'; teamRender(); render(); api('POST', '/api/team', account ? {account} : undefined).then(teamLoad).catch(teamLoad); }
   upd.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (TM && TM.error && !TM.running && pop.hidden) { open(); return; } teamStart(); });
-  const teamHtml = () => !(TM && TM.on) ? '' : `<h4>Update</h4><div class="row"><button type="button" data-a="team">${TM.running ? 'Updating…' : TM.error ? 'Try again' : 'Update now'}</button></div><div class="${TM.error && !TM.running ? 'warn' : 'dim'}">${esc(teamText())}</div>${TM.auth && !TM.running ? `<div style="margin-top:12px"><span class="k">GitHub user name that was invited</span><div class="row"><input type="text" id="teamAcc" autocomplete="off" spellcheck="false" value="${esc(TACC || TM.account || '')}" style="all:revert;box-sizing:border-box;flex:1;min-width:0;background:#1a1d22;color:#f2f4f7;border:0;padding:8px 10px;font:15px Inter,system-ui,sans-serif"><button type="button" data-a="teamacc">Sign in</button></div></div>` : ''}`;
+  const verTxt = v => { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(v || ''); return m ? `${m[3]}.${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1]} ${m[4]}:${m[5]}` : 'not known yet'; };   // '20261227-121456' -> 27.Dec 12:14
+  const teamHtml = () => !(TM && TM.on) ? '' : `<h4>App and shared laps</h4><div class="row"><button type="button" data-a="team">${TM.running ? 'Updating…' : TM.error ? 'Try again' : 'Update app'}</button></div><div class="${TM.error && !TM.running ? 'warn' : 'dim'}">${esc(teamText())}</div><div style="margin-top:12px">${kv('Version on this PC', verTxt(TM.installed))}${kv('Newest published version', verTxt(TM.published))}</div>${TM.auth && !TM.running ? `<div style="margin-top:12px"><span class="k">GitHub user name that was invited</span><div class="row"><input type="text" id="teamAcc" autocomplete="off" spellcheck="false" value="${esc(TACC || TM.account || '')}" style="all:revert;box-sizing:border-box;flex:1;min-width:0;background:#1a1d22;color:#f2f4f7;border:0;padding:8px 10px;font:15px Inter,system-ui,sans-serif"><button type="button" data-a="teamacc">Sign in</button></div></div>` : ''}`;
   function updating(boot) {   // the coach restarts with the new version: wait for the new one, then reload
     if (UPD) return; UPD = true; clearInterval(timer); pop.hidden = true;
     setup.className = 'full'; setup.hidden = false;

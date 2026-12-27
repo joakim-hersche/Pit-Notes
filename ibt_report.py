@@ -768,6 +768,7 @@ def process_file(path: Path, step: float, ideal: bool = True) -> list[dict]:
             fuel_all = _chan(f, "FuelLevel", np.nan)
             fs = [float(fuel_all[lp["start"]]) if np.isfinite(fuel_all[lp["start"]]) else None for lp in s_laps]
             meta["stint"] = analysis.stint(s_laps, fs, tank, FUEL_EFFECT_S_PER_L)
+            analysis.add_fuel_start(s_laps, meta["stint"])
         except Exception as e:
             print(f"  ! stint data skipped: {e}", file=sys.stderr)
         meta["conditions"] = channels_mod.conditions(f, s_laps)

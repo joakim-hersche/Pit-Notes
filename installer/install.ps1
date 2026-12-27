@@ -135,7 +135,7 @@ try {
         Write-Host "Your sessions, goals and settings stay either way."
         $a = if ($Unattended) { "" } else { Read-Host "Type public and press Enter to switch to the public version, or just press Enter to change nothing" }
         if ($a.Trim() -ne "public") {
-            Write-Host "Nothing was changed. To update the team version, click Update in Pit Notes, or run Setup.exe from your teammate's zip." -ForegroundColor Yellow
+            Write-Host "Nothing was changed. To update the team version, click Update app in Pit Notes, or run Setup.exe from your teammate's zip." -ForegroundColor Yellow
             exit 0
         }
         $switch = $true
@@ -322,7 +322,7 @@ try {
         }
         & $py $sync --has-git | Out-Null
         if ($LASTEXITCODE -ne 0) {
-            $teamNote = "NOT connected: Git is missing. Install it from git-scm.com (all default answers), then click Update in Pit Notes."
+            $teamNote = "NOT connected: Git is missing. Install it from git-scm.com (all default answers), then click Update app in Pit Notes."
         } else {
             Say "Checking the connection. If a GitHub sign-in window opens, sign in with the account that was invited."
             $acc = if ("$env:PITNOTES_USER" -match '^[A-Za-z0-9-]{1,39}$') { @("--account", "$env:PITNOTES_USER") } else { @() }   # from team.ps1
@@ -333,8 +333,8 @@ try {
                 if (-not $u) { break }
                 $res = (& $py $sync --check --account $u | Select-Object -Last 1)
             }
-            if ($LASTEXITCODE -eq 0) { $teamNote = "connected. Click Update in Pit Notes once; after that laps are shared by themselves."; Say "Done. The connection works." }
-            else { $teamNote = "NOT connected ($($res -replace '^ERROR ', '')) Click Update in Pit Notes to try again." }
+            if ($LASTEXITCODE -eq 0) { $teamNote = "connected. Click Update app in Pit Notes once; after that laps are shared by themselves."; Say "Done. The connection works." }
+            else { $teamNote = "NOT connected ($($res -replace '^ERROR ', '')) Click Update app in Pit Notes to try again." }
         }
         if ($teamNote -like "NOT*") { Write-Host "  Team repository: $teamNote" -ForegroundColor Yellow; Say "Pit Notes itself works without it." }
     }

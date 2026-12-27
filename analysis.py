@@ -246,6 +246,14 @@ def input_quality(ser: dict, corners: list[dict]) -> list[dict]:
 
 
 # ------------------------------------------------------------------ stint
+def add_fuel_start(laps: list[dict], stint_: dict | None) -> None:
+    """Fuel on board at the start of each lap (l), from the stint table, so two laps can be compared by fuel load.  Works on a
+    teammate's shared sessions too: their stint table was always in the file, so nothing has to be uploaded again."""
+    fs = {r.get("lap"): r.get("fuel_start_l") for r in (stint_ or {}).get("laps") or []}
+    for lp in laps:
+        lp["fuel_start"] = fs.get(lp["lap"])
+
+
 def stint(laps: list[dict], fuel_start: list, tank_l, fuel_effect: float) -> dict:
     """laps = the session's complete laps (lap, time, valid, fuel_used); fuel_start[i] = FuelLevel at the start of
     lap i (L or None)."""

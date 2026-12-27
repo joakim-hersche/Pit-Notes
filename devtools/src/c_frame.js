@@ -18,6 +18,7 @@ const HELP = {
   traces: ['All charts share one horizontal axis: metres along the lap. The white line is the cursor; hover or click to move it.',
     '<b>Δ time</b> (top) is your lap minus the reference, in seconds, at each point of the lap. Rising = you are losing time there, falling = gaining. The <b>slope</b> matters, not the height: a steep climb is where the time goes, a flat line means you are as fast as the reference there.',
     'Then read straight down at that spot: speed (who is faster), brake and throttle (who brakes earlier, who is back on power sooner), steering (how much lock, any corrections).',
+    '<b>Gear</b>: you on top, the reference below, one block per gear. Bright blocks are where the two are in different gears. "Normal lap" shows the typical (median) gear over all clean laps of each session, so one odd lap does not mislead; click "Gears" to see only the two chosen laps.',
     'Red dashed lines on an optimal (virtual) reference mark where two pieces from different laps were joined; the reference is not reliable right at those points.',
     '<b>What to do:</b> find the steepest climb in Δ, then click that corner in the corner list to zoom in.'],
   map: ['Track map of your lap. <b>Gain/loss</b> colours your line by where time changes: red = you lose time here, green = you gain.',
@@ -186,12 +187,16 @@ function valRow(name, a, b, unit, dp, inv, show = true) {
   const d = a - b, cls = Math.abs(d) < 1e-9 ? '' : ((d > 0) !== !!inv ? 'cg' : 'cl');
   return `<tr><td>${name}</td><td class="cy">${a.toFixed(dp)}${unit}</td><td class="cr">${b.toFixed(dp)}${unit}</td><td class="${cls}">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(dp)}${unit}</td></tr>`;
 }
+function gearRow(a, b) {   // words, no colors: a higher gear is neither better nor worse by itself
+  if (!finite(a) || !finite(b)) return '';
+  return `<tr><td>Gear</td><td class="cy">${ordinal(a)}</td><td class="cr">${ordinal(b)}</td><td>${a === b ? 'same' : `${Math.abs(a - b)} ${a > b ? 'higher' : 'lower'}`}</td></tr>`;
+}
 function valuesHTML() {
   const a = S[A], b = S[B], k = clamp(Math.round(cursorD / STEP), 0, DV.n - 1), dl = DV.delta[k], sp = steerPct(), sk = sp ? 'strpct' : 'str';
   let h = '<tr><th>CHANNEL</th><th class="hy">YOU</th><th class="hr">REF</th><th>VS REF</th></tr>';
   h += `<tr><td>Δ time</td><td colspan="3" style="text-align:right" class="${dl > 0.0005 ? 'cl' : dl < -0.0005 ? 'cg' : ''}">${sgn(dl)} s</td></tr>`;
   h += valRow('Speed', a.v[k], b.v[k], ' km/h', 1) + valRow('Throttle', a.thr[k], b.thr[k], ' %', 0) + valRow('Brake', a.brk[k], b.brk[k], ' %', 0, true)
-    + valRow('Gear', a.gear[k], b.gear[k], '', 0) + valRow(sp ? 'Steering %' : 'Steering', a[sk][k], b[sk][k], sp ? '%' : '°', 0)
+    + gearRow(a.gear[k], b.gear[k]) + valRow(sp ? 'Steering %' : 'Steering', a[sk][k], b[sk][k], sp ? '%' : '°', 0)
     + valRow('Lateral g', a.latg[k], b.latg[k], '', 2) + valRow('Long. g', a.longg[k], b.longg[k], '', 2) + valRow('RPM', a.rpm[k], b.rpm[k], '', 0);
   return h;
 }
@@ -267,7 +272,7 @@ function setSector(i) { view = {t: 'sec', i}; xRange = SECS[i].r.slice(); rangeA
 function setLap() { view = {t: 'lap'}; xRange = null; rangeApply(); }
 const FOC = new Map(((PLAN && PLAN.corners) || []).map(c => [c.n, c]));
 const focBadge = ci => FOC.has(C[ci].n) ? (PLAN.is_hint ? ' <span class="focl" title="Hint: your typical clean lap loses clearly more than your normal spread here (only a few sessions of data, not yet a pattern)">hint</span>' : ' <span class="focl" title="Focus corner: your typical clean lap loses clearly more than your normal spread here in at least 2 of your last 3 sessions">focus</span>') : '';
-const gearPair = m => m.PA.gear == null && m.PB.gear == null ? '<span class="dim">–</span>' : `<span class="cy">${m.PA.gear == null ? '–' : m.PA.gear}</span> / <span class="cr">${m.PB.gear == null ? '–' : m.PB.gear}</span>`;
+const gearPair = m => { const a = gearAtK(A, m.PA.ka), b = gearAtK(B, m.PB.ka); return a == null && b == null ? '<span class="dim">–</span>' : a === b ? `<span class="dim">both ${ordinal(a)}</span>` : `<b><span class="cy">${ordinal(a)}</span> / <span class="cr">${ordinal(b)}</span></b>`; };
 function buildChips() {
   let h = '<button class="cc whole" data-v="lap">Lap</button>';
   SECS.forEach((s, i) => h += `<button class="cc sec" data-v="s${i}">${s.label}</button>`);
@@ -338,7 +343,7 @@ function openSessHTML() {   // "Open <driver>'s sessions on this track"
 const segSources = i => ((INFO[i].stitched || {}).segments || []).map(sg => { const c = C.find(q => q.n === sg.n); return `${c ? c.label : 'T' + sg.n} ${sg.driver || INFO[i].driver} · lap ${sg.lap} · ${sg.time.toFixed(3)}`; }).join('\n');
 function ddHTML(which) {
   const cur = which === 'A' ? A : B, other = which === 'A' ? B : A;
-  const it = i => `<button type="button" class="it ${i === cur ? 'pickd' : ''} ${INFO[i].valid === false ? 'inv' : ''}" data-i="${i}" title="${esc(INFO[i].virtual ? segSources(i) : '')}"><b>${esc(lapName(i))}</b><span class="mut">${INFO[i].valid === false ? 'invalid' : (INFO[i].src === 'session' && M.best ? (INFO[i].time === M.best ? 'best' : '+' + (INFO[i].time - M.best).toFixed(3)) : '')}</span>${INFO[i].src === 'ref' ? `<em>${INFO[i].virtual ? '<span class="vl">virtual lap</span> · ' : ''}${esc(INFO[i].session_type)} · ${esc(dShort(INFO[i].date, true))} · ${esc(INFO[i].car)}</em>` : ''}</button>`;
+  const it = i => `<button type="button" class="it ${i === cur ? 'pickd' : ''} ${INFO[i].valid === false ? 'inv' : ''}" data-i="${i}" title="${esc(INFO[i].virtual ? segSources(i) : '')}"><b>${esc(lapName(i))}</b><span class="mut">${INFO[i].valid === false ? 'invalid' : (INFO[i].src === 'session' && M.best ? (INFO[i].time === M.best ? 'best' : '+' + (INFO[i].time - M.best).toFixed(3)) : '')}</span>${INFO[i].src === 'ref' ? `<em>${INFO[i].virtual ? '<span class="vl">virtual lap</span> · ' : ''}${esc(INFO[i].session_type)} · ${esc(dShort(INFO[i].date, true))} · ${esc(INFO[i].car)}${fuelTag(i)}</em>` : ''}</button>`;
   let h = which === 'B' ? (NOREF ? `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--best)">All my laps:</b> your fastest lap of this session (lap ${esc(INFO[FASTEST].lap)}, ${fmt(INFO[FASTEST].time)}) in purple, every other clean lap next to it. Pick any lap below to compare two laps again.</div><button type="button" class="brw" data-noref="0">Back to comparing two laps</button>`
     : `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--ref)">Compared with:</b> ${refExplain(B)}</div><button type="button" class="brw" data-noref="1" title="Your fastest lap of this session against all your other laps: per-lap tables on Technique and Corners, every lap in the traces">All my laps · fastest highlighted</button>`) : '<div class="mut" style="font-size:14px;margin:0 2px 8px">The lap being analysed (blue everywhere).</div>';
   h += segHTML();
@@ -416,10 +421,19 @@ $('guide').addEventListener('click', e => { e.stopPropagation(); if (e.target.cl
 document.addEventListener('click', () => { const g = $('guide'); if (g && !g.hidden) g.hidden = true; });
 $('stbtn').addEventListener('click', e => { e.stopPropagation(); const p = $('stpop'), vs = virtIdx(); if (!vs.length) return; p.innerHTML = vs.map(i => stitchedHTML(i, i === A && i === B ? 'You and Ref' : i === A ? 'You' : 'Ref')).join('') + VNOTE; p.hidden = !p.hidden; });
 document.addEventListener('click', e => { if (!e.target.closest('#stpop')) $('stpop').hidden = true; });
+// fuel on board at the start of a lap (l); null for virtual laps, opponents and recordings without it
+const fuelOf = i => INFO[i] && !INFO[i].virtual && finite(INFO[i].fuel_start) ? INFO[i].fuel_start : null;
+const fuelTag = i => fuelOf(i) == null ? '' : ` · fuel ${fuelOf(i).toFixed(0)} l`;
+function fuelNote() {   // one sentence: both loads and what the difference is roughly worth (only between two laps in the same car)
+  const a = fuelOf(A), b = fuelOf(B); if (SAMEPAIR() || a == null || b == null || !sameCar()) return '';
+  const d = a - b, e = (M.stint && M.stint.fuel_effect_s_per_l) || 0.03, who = INFO[B].driver !== INFO[A].driver ? esc(firstName(INFO[B].driver)) : 'reference';
+  return `<b>Fuel at the start of the lap:</b> <span class="cy">you ${a.toFixed(1)} l</span>, <span class="cr">${who} ${b.toFixed(1)} l</span>. ` +
+    (Math.abs(d) < 1 ? 'About the same load.' : `You carried ${Math.abs(d).toFixed(0)} l ${d > 0 ? 'more' : 'less'}: worth roughly ${(Math.abs(d) * e).toFixed(1)} s per lap ${d > 0 ? 'against you' : 'in your favor'} <span class="dim">(rule of thumb, ${e} s per liter)</span>.`);
+}
 function chipSub(i) {
   const l = INFO[i];
   if (l.virtual) return l.kind === 'ultimate' ? 'virtual · best segments of all drivers' : l.kind === 'session' ? `virtual · session ${esc(dShort(l.date))}` : 'virtual · all sessions';
-  return `${esc(l.session_type)} ${esc(dShort(l.date))}`;
+  return `${esc(l.session_type)} ${esc(dShort(l.date))}${fuelTag(i)}`;
 }
 function syncHeader() {
   const a = INFO[A], b = INFO[B], g = a.time - b.time, diff = !NOREF && a.car !== b.car;

@@ -316,7 +316,7 @@ header>.brand{min-width:0;max-width:200px}header>.brand b,header>.brand span{whi
 header>.chipw{min-width:0;max-width:250px;flex:0 1 auto}.chip,.chip>div{min-width:0}.chip b,.chip em{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip em{margin-left:0}
 header>.btn{font-size:11.5px}
 @media (max-width:1599px){header>.hmeta{display:none!important}}
-@media (max-width:1399px){header>*{padding:0 11px}header>.delta span{display:none}nav.top{gap:10px;font-size:12.5px}header>.brand{max-width:150px}}
+@media (max-width:1399px){.wideonly{display:none}header>*{padding:0 11px}header>.delta span{display:none}nav.top{gap:10px;font-size:12.5px}header>.brand{max-width:150px}}
 header>.hmeta{margin-left:0}.chip small{overflow:hidden;min-width:0}
 /* ultrawide (32:9): the four summary cards side by side */
 @media (min-width:3000px){
@@ -886,6 +886,7 @@ const HELP = {
   traces: ['All charts share one horizontal axis: metres along the lap. The white line is the cursor; hover or click to move it.',
     '<b>Δ time</b> (top) is your lap minus the reference, in seconds, at each point of the lap. Rising = you are losing time there, falling = gaining. The <b>slope</b> matters, not the height: a steep climb is where the time goes, a flat line means you are as fast as the reference there.',
     'Then read straight down at that spot: speed (who is faster), brake and throttle (who brakes earlier, who is back on power sooner), steering (how much lock, any corrections).',
+    '<b>Gear</b>: you on top, the reference below, one block per gear. Bright blocks are where the two are in different gears. "Normal lap" shows the typical (median) gear over all clean laps of each session, so one odd lap does not mislead; click "Gears" to see only the two chosen laps.',
     'Red dashed lines on an optimal (virtual) reference mark where two pieces from different laps were joined; the reference is not reliable right at those points.',
     '<b>What to do:</b> find the steepest climb in Δ, then click that corner in the corner list to zoom in.'],
   map: ['Track map of your lap. <b>Gain/loss</b> colours your line by where time changes: red = you lose time here, green = you gain.',
@@ -1054,12 +1055,16 @@ function valRow(name, a, b, unit, dp, inv, show = true) {
   const d = a - b, cls = Math.abs(d) < 1e-9 ? '' : ((d > 0) !== !!inv ? 'cg' : 'cl');
   return `<tr><td>${name}</td><td class="cy">${a.toFixed(dp)}${unit}</td><td class="cr">${b.toFixed(dp)}${unit}</td><td class="${cls}">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(dp)}${unit}</td></tr>`;
 }
+function gearRow(a, b) {   // words, no colors: a higher gear is neither better nor worse by itself
+  if (!finite(a) || !finite(b)) return '';
+  return `<tr><td>Gear</td><td class="cy">${ordinal(a)}</td><td class="cr">${ordinal(b)}</td><td>${a === b ? 'same' : `${Math.abs(a - b)} ${a > b ? 'higher' : 'lower'}`}</td></tr>`;
+}
 function valuesHTML() {
   const a = S[A], b = S[B], k = clamp(Math.round(cursorD / STEP), 0, DV.n - 1), dl = DV.delta[k], sp = steerPct(), sk = sp ? 'strpct' : 'str';
   let h = '<tr><th>CHANNEL</th><th class="hy">YOU</th><th class="hr">REF</th><th>VS REF</th></tr>';
   h += `<tr><td>Δ time</td><td colspan="3" style="text-align:right" class="${dl > 0.0005 ? 'cl' : dl < -0.0005 ? 'cg' : ''}">${sgn(dl)} s</td></tr>`;
   h += valRow('Speed', a.v[k], b.v[k], ' km/h', 1) + valRow('Throttle', a.thr[k], b.thr[k], ' %', 0) + valRow('Brake', a.brk[k], b.brk[k], ' %', 0, true)
-    + valRow('Gear', a.gear[k], b.gear[k], '', 0) + valRow(sp ? 'Steering %' : 'Steering', a[sk][k], b[sk][k], sp ? '%' : '°', 0)
+    + gearRow(a.gear[k], b.gear[k]) + valRow(sp ? 'Steering %' : 'Steering', a[sk][k], b[sk][k], sp ? '%' : '°', 0)
     + valRow('Lateral g', a.latg[k], b.latg[k], '', 2) + valRow('Long. g', a.longg[k], b.longg[k], '', 2) + valRow('RPM', a.rpm[k], b.rpm[k], '', 0);
   return h;
 }
@@ -1135,7 +1140,7 @@ function setSector(i) { view = {t: 'sec', i}; xRange = SECS[i].r.slice(); rangeA
 function setLap() { view = {t: 'lap'}; xRange = null; rangeApply(); }
 const FOC = new Map(((PLAN && PLAN.corners) || []).map(c => [c.n, c]));
 const focBadge = ci => FOC.has(C[ci].n) ? (PLAN.is_hint ? ' <span class="focl" title="Hint: your typical clean lap loses clearly more than your normal spread here (only a few sessions of data, not yet a pattern)">hint</span>' : ' <span class="focl" title="Focus corner: your typical clean lap loses clearly more than your normal spread here in at least 2 of your last 3 sessions">focus</span>') : '';
-const gearPair = m => m.PA.gear == null && m.PB.gear == null ? '<span class="dim">–</span>' : `<span class="cy">${m.PA.gear == null ? '–' : m.PA.gear}</span> / <span class="cr">${m.PB.gear == null ? '–' : m.PB.gear}</span>`;
+const gearPair = m => { const a = gearAtK(A, m.PA.ka), b = gearAtK(B, m.PB.ka); return a == null && b == null ? '<span class="dim">–</span>' : a === b ? `<span class="dim">both ${ordinal(a)}</span>` : `<b><span class="cy">${ordinal(a)}</span> / <span class="cr">${ordinal(b)}</span></b>`; };
 function buildChips() {
   let h = '<button class="cc whole" data-v="lap">Lap</button>';
   SECS.forEach((s, i) => h += `<button class="cc sec" data-v="s${i}">${s.label}</button>`);
@@ -1206,7 +1211,7 @@ function openSessHTML() {   // "Open <driver>'s sessions on this track"
 const segSources = i => ((INFO[i].stitched || {}).segments || []).map(sg => { const c = C.find(q => q.n === sg.n); return `${c ? c.label : 'T' + sg.n} ${sg.driver || INFO[i].driver} · lap ${sg.lap} · ${sg.time.toFixed(3)}`; }).join('\n');
 function ddHTML(which) {
   const cur = which === 'A' ? A : B, other = which === 'A' ? B : A;
-  const it = i => `<button type="button" class="it ${i === cur ? 'pickd' : ''} ${INFO[i].valid === false ? 'inv' : ''}" data-i="${i}" title="${esc(INFO[i].virtual ? segSources(i) : '')}"><b>${esc(lapName(i))}</b><span class="mut">${INFO[i].valid === false ? 'invalid' : (INFO[i].src === 'session' && M.best ? (INFO[i].time === M.best ? 'best' : '+' + (INFO[i].time - M.best).toFixed(3)) : '')}</span>${INFO[i].src === 'ref' ? `<em>${INFO[i].virtual ? '<span class="vl">virtual lap</span> · ' : ''}${esc(INFO[i].session_type)} · ${esc(dShort(INFO[i].date, true))} · ${esc(INFO[i].car)}</em>` : ''}</button>`;
+  const it = i => `<button type="button" class="it ${i === cur ? 'pickd' : ''} ${INFO[i].valid === false ? 'inv' : ''}" data-i="${i}" title="${esc(INFO[i].virtual ? segSources(i) : '')}"><b>${esc(lapName(i))}</b><span class="mut">${INFO[i].valid === false ? 'invalid' : (INFO[i].src === 'session' && M.best ? (INFO[i].time === M.best ? 'best' : '+' + (INFO[i].time - M.best).toFixed(3)) : '')}</span>${INFO[i].src === 'ref' ? `<em>${INFO[i].virtual ? '<span class="vl">virtual lap</span> · ' : ''}${esc(INFO[i].session_type)} · ${esc(dShort(INFO[i].date, true))} · ${esc(INFO[i].car)}${fuelTag(i)}</em>` : ''}</button>`;
   let h = which === 'B' ? (NOREF ? `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--best)">All my laps:</b> your fastest lap of this session (lap ${esc(INFO[FASTEST].lap)}, ${fmt(INFO[FASTEST].time)}) in purple, every other clean lap next to it. Pick any lap below to compare two laps again.</div><button type="button" class="brw" data-noref="0">Back to comparing two laps</button>`
     : `<div class="mut" style="font-size:14px;line-height:1.4;margin:0 2px 8px"><b style="color:var(--ref)">Compared with:</b> ${refExplain(B)}</div><button type="button" class="brw" data-noref="1" title="Your fastest lap of this session against all your other laps: per-lap tables on Technique and Corners, every lap in the traces">All my laps · fastest highlighted</button>`) : '<div class="mut" style="font-size:14px;margin:0 2px 8px">The lap being analysed (blue everywhere).</div>';
   h += segHTML();
@@ -1284,10 +1289,19 @@ $('guide').addEventListener('click', e => { e.stopPropagation(); if (e.target.cl
 document.addEventListener('click', () => { const g = $('guide'); if (g && !g.hidden) g.hidden = true; });
 $('stbtn').addEventListener('click', e => { e.stopPropagation(); const p = $('stpop'), vs = virtIdx(); if (!vs.length) return; p.innerHTML = vs.map(i => stitchedHTML(i, i === A && i === B ? 'You and Ref' : i === A ? 'You' : 'Ref')).join('') + VNOTE; p.hidden = !p.hidden; });
 document.addEventListener('click', e => { if (!e.target.closest('#stpop')) $('stpop').hidden = true; });
+// fuel on board at the start of a lap (l); null for virtual laps, opponents and recordings without it
+const fuelOf = i => INFO[i] && !INFO[i].virtual && finite(INFO[i].fuel_start) ? INFO[i].fuel_start : null;
+const fuelTag = i => fuelOf(i) == null ? '' : ` · fuel ${fuelOf(i).toFixed(0)} l`;
+function fuelNote() {   // one sentence: both loads and what the difference is roughly worth (only between two laps in the same car)
+  const a = fuelOf(A), b = fuelOf(B); if (SAMEPAIR() || a == null || b == null || !sameCar()) return '';
+  const d = a - b, e = (M.stint && M.stint.fuel_effect_s_per_l) || 0.03, who = INFO[B].driver !== INFO[A].driver ? esc(firstName(INFO[B].driver)) : 'reference';
+  return `<b>Fuel at the start of the lap:</b> <span class="cy">you ${a.toFixed(1)} l</span>, <span class="cr">${who} ${b.toFixed(1)} l</span>. ` +
+    (Math.abs(d) < 1 ? 'About the same load.' : `You carried ${Math.abs(d).toFixed(0)} l ${d > 0 ? 'more' : 'less'}: worth roughly ${(Math.abs(d) * e).toFixed(1)} s per lap ${d > 0 ? 'against you' : 'in your favor'} <span class="dim">(rule of thumb, ${e} s per liter)</span>.`);
+}
 function chipSub(i) {
   const l = INFO[i];
   if (l.virtual) return l.kind === 'ultimate' ? 'virtual · best segments of all drivers' : l.kind === 'session' ? `virtual · session ${esc(dShort(l.date))}` : 'virtual · all sessions';
-  return `${esc(l.session_type)} ${esc(dShort(l.date))}`;
+  return `${esc(l.session_type)} ${esc(dShort(l.date))}${fuelTag(i)}`;
 }
 function syncHeader() {
   const a = INFO[A], b = INFO[B], g = a.time - b.time, diff = !NOREF && a.car !== b.car;
@@ -1692,7 +1706,7 @@ function sumWhereHTML() {
   if (!NC || !DV) return '<p class="sl sdim">No corner definitions for this track, so no corner breakdown.</p>';
   const ref = INFO[B], virt = !!ref.virtual;
   if (NOREF) return fvtSummaryHTML();
-  let h = `<p class="sl sdim">This lap compared with <span class="cr">${esc(tagOf(B))} · ${fmt(INFO[B].time)}</span>${INFO[B].virtual ? ' (a made-up lap of your best pieces)' : ''}. Change it in the box at the top.</p>`;
+  let h = `<p class="sl sdim">This lap compared with <span class="cr">${esc(tagOf(B))} · ${fmt(INFO[B].time)}</span>${INFO[B].virtual ? ' (a made-up lap of your best pieces)' : ''}. Change it in the box at the top.</p>${fuelNote() ? `<p class="sl">${fuelNote()}</p>` : ''}`;
   const top = RANK.filter(ci => DV.cm[ci].sloss > 0.02).slice(0, 2), wcn = workCorner();
   [wcn.kinkCi, wcn.ci].forEach(c => { if (c >= 0 && !top.includes(c) && top.length < 3) top.push(c); });   // the Next-step corner is always in this list, so the two panels visibly connect
   if (!top.length) h += `<p class="sl"><b class="cg">Faster than the reference in every corner.</b> ${PICKS.some(q => INFO[q.i].time < INFO[A].time - 0.01) ? 'Pick a faster lap in the orange box at the top to find more time.' : 'This is your best so far.'}</p>`;
@@ -1836,7 +1850,7 @@ let MAPMODE = 'delta';
 const dLegend = '<span><i style="background:var(--loss)"></i>you lose</span><span><i style="background:var(--gain)"></i>you gain</span><span><i style="background:var(--ref);height:2px"></i>reference</span>';
 defSheet('driver', 'Driver', () =>
   PNL('dside', 'aside', 'Session', {cls: 'side', body: `<h3 class="sm">Laps · this session</h3><div class="dim" style="font-size:14px;margin:-2px 0 6px">Click a lap = You · R = use as reference<br>sector blocks: <span style="color:var(--best)">tall purple</span> your best · <span style="color:var(--gain)">medium green</span> within 0.25 s · <span style="color:var(--warn)">short yellow</span> slower</div><div id="dlaps"></div><div id="dmomw" class="dx"></div><h3 class="sm dx" style="margin-top:16px">References · all sessions</h3><div id="drefs" class="dx"></div><h3 class="sm dx" style="margin-top:16px">Conditions</h3><div class="cond dx" id="dcond"></div><div id="dsum" class="dx"></div>`}) +
-  PNL('traces', 'traces', 'Traces · you vs reference', {pl: `<span id="tleg" class="dim">▲▼ shifts (yellow early, red late)</span><span id="stleg" class="dim" style="color:#b98cff" hidden>┆ stitched-lap joins (red = speed jump)</span><button class="pill" id="evBtn" type="button" title="Lock-ups, wheelspin, kerbs, FFB clipping and setting changes on the speed trace">Events</button><button class="pill" id="moreBtn" type="button">More channels</button>`, body: CHW('traces', true)}) +
+  PNL('traces', 'traces', 'Traces · you vs reference', {pl: `<span id="tleg" class="dim wideonly">bright = different gears · ▲ yellow early, red late shift</span><span id="stleg" class="dim" style="color:#b98cff" hidden>┆ stitched-lap joins (red = speed jump)</span><button class="pill" id="gnBtn" type="button"></button><button class="pill" id="evBtn" type="button" title="Lock-ups, wheelspin, kerbs, FFB clipping and setting changes on the speed trace">Events</button><button class="pill" id="moreBtn" type="button">More channels</button>`, body: CHW('traces', true)}) +
   PNL('map', 'map', 'Track map', {pl: `<button class="pill on" data-mm="delta">Gain/loss</button><button class="pill" data-mm="laps">Lines</button><button class="pill" data-mm="speed">Speed</button>${HAS_IDEAL ? '<button class="pill" id="geoBtn" title="Geometric minimum-curvature line (G)">Geo line</button>' : ''}`, body: CHW('map') + `<div class="mleg">${dLegend}</div>`}) +
   PNL('vals', 'vals', '<span id="vh">At cursor</span>', {cls: 'auto', body: '<div class="vals"><table id="vt"></table></div>'}) +
   PNL('corn', 'corn', 'Corners · ranked by time lost <span style="color:var(--mut);text-transform:none;letter-spacing:0;font-weight:500">&nbsp;' + (CORNERS_SRC === 'detected' ? 'auto-detected from your best lap' : 'track corner definitions') + ' · segment = brake point to next brake point · click a row to zoom</span>', {body: '<div id="ctbl" style="padding:0 14px 8px"></div>'}),
@@ -1847,6 +1861,7 @@ defSheet('driver', 'Driver', () =>
       $('pb-corn').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (r) selectCorner(+r.dataset.c); });
       $('dlaps').addEventListener('click', e => { const r = e.target.closest('.lap'); if (!r) return; pick(e.shiftKey || e.altKey || e.target.closest('.rb') ? 'B' : 'A', +r.dataset.i); });
       $('drefs').addEventListener('click', e => { if (e.target.closest('#drMore')) { DRALL = !DRALL; try { localStorage.setItem('ibt-all-refs', DRALL ? '1' : '0'); } catch (x) {} this.syncAside(); return; } const r = e.target.closest('.ref2'); if (r) pick(e.shiftKey ? 'A' : 'B', +r.dataset.i); });
+      $('gnBtn').addEventListener('click', () => { GNORM = !GNORM; try { localStorage.setItem('ibt-gear-norm', GNORM ? '1' : '0'); } catch (e) {} refreshPair(); });
       $('evBtn').addEventListener('click', () => { showEv = !showEv; $('evBtn').classList.toggle('on', showEv); CH.traces.dirty = true; if (CH.map) CH.map.dirty = true; if (CH.cmapg) CH.cmapg.dirty = true; flush(); });
       $('moreBtn').addEventListener('click', () => { moreCh = !moreCh; $('moreBtn').classList.toggle('on', moreCh); $('moreBtn').textContent = moreCh ? 'Fewer channels' : 'More channels'; CH.traces.dirty = true; flush(); });
       $('pl-map').addEventListener('click', e => {
@@ -1857,7 +1872,13 @@ defSheet('driver', 'Driver', () =>
     },
     onPair() { if (this.built) { this.syncAside(); this.cornTable(); } },
     onCorner() { if (this.built) this.cornTable(); },
+    syncGearBtn() {
+      const on = gearNorm(), b = $('gnBtn'); b.textContent = on ? 'Gears: normal lap' : 'Gears: this lap'; b.classList.toggle('on', on);
+      b.title = on ? `The typical (median) gear over all clean laps: you ${normGear(A).n} laps${SAMEPAIR() ? '' : `, ${gearWho()} ${normGear(B).n} laps`}. Click for the gears of the two chosen laps only.`
+        : GNORM ? `A normal lap needs ${GN_MIN} clean laps each of two different sessions and a real lap as reference (not an optimal lap).` : 'Click for the gears of a normal lap: the typical (median) gear over all clean laps.';
+    },
     syncAside() {
+      this.syncGearBtn();
       if (!this.built) return;
       const bs = M.best_sectors || [], bestT = M.best;
       const scol = (v, s) => bs[s] == null || v == null ? '#2a303b' : Math.abs(v - bs[s]) < 1e-6 ? 'var(--best)' : (v - bs[s] < 0.25 ? 'var(--gain)' : 'var(--warn)');
@@ -1868,7 +1889,7 @@ defSheet('driver', 'Driver', () =>
       const g = i => { const d = INFO[A].time - INFO[i].time; return `<span class="g ${d < 0 ? 'p' : ''}" title="Your selected lap (You) compared with this lap: + = you are slower">${Math.abs(d) < 0.0005 ? 'same' : 'you ' + (d > 0 ? '+' : '−') + Math.abs(d).toFixed(3) + ' s'}</span>`; };
       const rlAll = refIdx.concat([A, B].filter((i, q, arr) => INFO[i].src === 'xs' && arr.indexOf(i) === q)), key = refKey(rlAll);
       const rl = DRALL ? rlAll : rlAll.filter(i => key.has(i) || i === A || i === B), more = rlAll.length - rl.length;
-      $('drefs').innerHTML = (rl.length ? rl.map(i => `<div class="ref2 ${i === B ? 'sel' : ''} ${i === A ? 'you' : ''}" data-i="${i}" title="Click: set Reference · Shift-click: set You${INFO[i].virtual ? '\n' + esc(segSources(i)) : ''}"><span class="tagc">${esc(INFO[i].virtual ? vlabel(i) : INFO[i].src === 'xs' ? 'Other session' : tagOf(i))}</span><span></span><b>${fmt(INFO[i].time)}</b>${g(i)}<em>${esc(INFO[i].driver)} · ${esc(shortCar(INFO[i].car))} · ${esc(dShort(INFO[i].date))}${INFO[i].src === 'xs' ? ' · lap ' + esc(INFO[i].lap) : ''}${INFO[i].kind !== 'other' && INFO[i].car !== M.car && INFO[i].car_class && M.car_class && INFO[i].car_class !== M.car_class ? ` · <span class="w" title="Different car class: for interest only, not a target">${esc(INFO[i].car_class)}, other class</span>` : ''}</em></div>`).join('')
+      $('drefs').innerHTML = (rl.length ? rl.map(i => `<div class="ref2 ${i === B ? 'sel' : ''} ${i === A ? 'you' : ''}" data-i="${i}" title="Click: set Reference · Shift-click: set You${INFO[i].virtual ? '\n' + esc(segSources(i)) : ''}"><span class="tagc">${esc(INFO[i].virtual ? vlabel(i) : INFO[i].src === 'xs' ? 'Other session' : tagOf(i))}</span><span></span><b>${fmt(INFO[i].time)}</b>${g(i)}<em>${esc(INFO[i].driver)} · ${esc(shortCar(INFO[i].car))} · ${esc(dShort(INFO[i].date))}${fuelTag(i)}${INFO[i].src === 'xs' ? ' · lap ' + esc(INFO[i].lap) : ''}${INFO[i].kind !== 'other' && INFO[i].car !== M.car && INFO[i].car_class && M.car_class && INFO[i].car_class !== M.car_class ? ` · <span class="w" title="Different car class: for interest only, not a target">${esc(INFO[i].car_class)}, other class</span>` : ''}</em></div>`).join('')
         : '<div class="mut" style="font-size:14px">No reference laps from other sessions yet.</div>')
         + (more > 0 || DRALL ? `<button class="pill" type="button" id="drMore" style="margin-top:6px">${DRALL ? 'Only the main ones' : `All references (${rlAll.length})`}</button>` : '');
       const med = median(LAPS.filter(l => l.valid).map(l => l.time));
@@ -1885,16 +1906,16 @@ defSheet('driver', 'Driver', () =>
         return;
       }
       const cm = DV.cm, maxL = Math.max(0.001, ...cm.map(m => Math.abs(m.sloss)));
-      let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th class="l">Time vs ref</th><th>Brake point</th><th>Min speed km/h (you / ref)</th><th class="dx">Gear at apex</th><th class="dx" title="Speed 100 m after the apex, you compared with the reference">Exit speed vs ref</th><th class="dx" title="Seconds from the apex until full throttle (you / ref)">Apex to full throttle s (you / ref)</th><th class="l dx">What changed</th></tr></thead><tbody>';
+      let h = '<table class="tbl"><thead><tr><th class="l">Corner</th><th class="l">Time vs ref</th><th>Brake point</th><th>Min speed km/h (you / ref)</th><th title="Both the same gear, or you / reference in bold when they differ">Gear at apex (you / ref)</th><th class="dx" title="Speed 100 m after the apex, you compared with the reference">Exit speed vs ref</th><th class="dx" title="Seconds from the apex until full throttle (you / ref)">Apex to full throttle s (you / ref)</th><th class="l dx">What changed</th></tr></thead><tbody>';
       for (const ci of RANK) {
         const m = cm[ci], bd = m.bd, ed = m.exA - m.exB;
         h += `<tr data-c="${ci}" class="${ci === selC ? 'sel' : ''}"><td class="l"><b>${esc(C[ci].label)}</b>${focBadge(ci)} <span class="dim">${Math.round(C[ci].apex_m)} m</span></td>
         <td class="l ${m.sloss > 0 ? 'cl' : 'cg'}" style="width:190px">${vsRef(m.sloss)}<span class="bar" style="width:${Math.abs(m.sloss) / maxL * 80}px;background:${m.sloss > 0 ? 'var(--loss)' : 'var(--gain)'}"></span></td>
         <td>${bdText(m, 1, 2)}</td>
-        <td><span class="cy">${n1(m.minA)}</span> / <span class="cr">${n1(m.minB)}</span></td><td class="dx">${gearPair(m)}</td><td class="dx ${ed < 0 ? 'cl' : 'cg'}">${sgn(ed, 1)} km/h ${ed < 0 ? 'slower' : 'faster'}</td>
+        <td><span class="cy">${n1(m.minA)}</span> / <span class="cr">${n1(m.minB)}</span></td><td>${gearPair(m)}</td><td class="dx ${ed < 0 ? 'cl' : 'cg'}">${sgn(ed, 1)} km/h ${ed < 0 ? 'slower' : 'faster'}</td>
         <td class="dx"><span class="cy">${m.thrA.toFixed(2)}</span> / <span class="cr" ${m.thrB == null ? 'title="The reference has no pedal data (another driver, recorded live: speed only)"' : ''}>${m.thrB == null ? 'no data' : m.thrB.toFixed(2)}</span></td><td class="l ins dx">${insight(m)}</td></tr>`;
       }
-      $('ctbl').innerHTML = h + '</tbody></table>';
+      $('ctbl').innerHTML = (fuelNote() ? `<div class="hint" style="padding:8px 12px 4px">${fuelNote()}</div>` : '') + h + '</tbody></table>';
     }
   });
 // main references: your PB, your all-time optimal, and every other driver's best in this car (your brother); the rest behind a button
@@ -1935,7 +1956,7 @@ const ZERO = new Set(['delta', 'off', 'ioff', 'latg', 'longg', 'str', 'strpct', 
 function getRows() {
   const sp = steerPct(), a = S[A], b = S[B];
   const rows = [...(SAMEPAIR() ? [] : [{key: 'delta', label: 'Time vs ref s · up = you lose', h: 1.15}]), {key: 'v', label: 'Speed km/h', h: 1.9}, {key: 'thr', label: 'Throttle %', h: .85}, {key: 'brk', label: 'Brake %', h: .85},
-    {key: sp ? 'strpct' : 'str', label: sp ? 'Steering %' : 'Steering °', h: 1.0}, {key: 'gear', label: 'Gear', h: .6}];
+    {key: sp ? 'strpct' : 'str', label: sp ? 'Steering %' : 'Steering °', h: 1.0}, {key: 'gear', label: gearNorm() ? 'Gear · normal' : 'Gear', h: .95}];
   if (moreCh) {
     rows.push({key: 'rpm', label: 'RPM', h: .9}, {key: 'latg', label: 'Lateral g', h: .9}, {key: 'longg', label: 'Braking / accel g', h: .9}, {key: 'off', label: 'Line vs ref m', h: .9});
     if (HAS_IDEAL) rows.push({key: 'ioff', label: 'Geo. line off. m', h: .9});
@@ -1953,12 +1974,68 @@ function rowSeries(r) {   // -> [{x, y}] you, ref (ref first for drawing order h
 }
 function yRangeRow(r, x0, x1) {
   if (r.key === 'thr' || r.key === 'brk') return [-4, 104];
-  if (r.key === 'gear') return [0.5, 6.5];
+  if (r.key === 'gear') return [SAMEPAIR() ? 1.05 : 0, 2.3];
   let lo = Infinity, hi = -Infinity;
   for (const s of rowSeries(r)) { if (!s || !s.y) continue; const st = s.step || STEP, k0 = Math.max(0, Math.floor(x0 / st)), k1 = Math.min(s.y.length - 1, Math.ceil(x1 / st)); for (let k = k0; k <= k1; k++) { const v = s.y[k]; if (v != null && isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } } }
   if (!isFinite(lo)) return null;
   if (r.key === 'delta') { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
   let span = hi - lo; if (span < 1e-6) span = 1; return [lo - span * .07, hi + span * .07];
+}
+// gear row: one lane per lap, a block per gear with its number; stretches (8 m+) in different gears are bright in both lanes
+let GEARTX = -1;
+// gears of the "normal lap": at every point the middle (median) gear of all clean laps of that session, so one odd lap (a lift for a
+// spinning car) does not decide the comparison. A lap of another session needs that session's laps file: loaded once, then redrawn.
+let GNORM = true; try { GNORM = localStorage.getItem('ibt-gear-norm') !== '0'; } catch (e) {}
+const GN = {};   // session slug -> {g, n} | null (too few laps) | undefined (not loaded yet)
+const GN_MIN = 3;   // clean laps needed to call something normal
+function commonGear(list) {
+  if (list.length < GN_MIN) return null;
+  const n = Math.min(...list.map(g => g.length)), g = new Array(n);
+  for (let k = 0; k < n; k++) { const v = list.map(q => q[k]).filter(x => x > 0).sort((a, b) => a - b); g[k] = v.length ? v[v.length >> 1] : 0; }   // the middle value: always a gear really used, and no jumps when few laps differ
+  return {g, n: list.length, list};
+}
+function normGear(i) {   // {g, n, list} of lap i's session, or null
+  const l = INFO[i]; if (!l || l.virtual || noPedals(i)) return null;
+  const slug = l.src === 'session' ? D.slug : l.slug || l.session_slug; if (!slug) return null;
+  if (slug in GN) return GN[slug];
+  if (slug === D.slug) return GN[slug] = commonGear(CLEANI.map(q => S[q].gear).filter(Boolean));
+  GN[slug] = null;
+  loadSessLaps(slug).then(d => {
+    if (!d) return;
+    const best = Math.min(...d.laps.filter(q => q.valid).map(q => q.time));
+    GN[slug] = commonGear(d.laps.map((q, k) => q.valid && q.time <= best * 1.05 && d.series[k] ? resample(d.series[k]).gear : null).filter(Boolean));
+    if (GN[slug]) refreshPair();
+  }).catch(e => console.error('normal lap', e));
+  return null;
+}
+// both or neither: a normal lap against a single lap would mislead; two laps of one session share the same normal lap, so there the laps themselves count
+const gearNorm = () => GNORM && !!normGear(A) && (SAMEPAIR() || (!!normGear(B) && normGear(B) !== normGear(A)));
+const gearSer = i => (gearNorm() ? normGear(i).g : S[i].gear) || [];
+const gearAtK = (i, k) => { const g = gearSer(i)[k]; return g > 0 ? g : null; };
+const gearWho = () => INFO[B].driver && INFO[B].driver !== INFO[A].driver && INFO[B].driver !== 'All drivers' ? firstName(INFO[B].driver) : 'Ref';
+function gearBlocks(i) {   // [{g, k0, k1}] in grid steps; neutral during a shift belongs to the gear before it
+  const g = gearSer(i), out = [];
+  for (let k = 0; k < g.length; k++) { const q = out[out.length - 1]; if (!(g[k] > 0) || (q && q.g === g[k])) { if (q) q.k1 = k + 1; } else out.push({g: g[k], k0: k, k1: k + 1}); }
+  return out;
+}
+const gearLaneList = () => [[A, 1.1, 2, 'rgba(61,139,253,'], ...(SAMEPAIR() ? [] : [[B, 0, .9, 'rgba(255,130,50,']])];
+function gearText(x0, x1, gd) {
+  const w = Math.max(100, (gd.clientWidth || 1000) - 90), t = {x: [], y: [], text: []};
+  for (const [i, y0, y1] of gearLaneList()) for (const q of gearBlocks(i)) {
+    const a = Math.max(x0, q.k0 * STEP), b = Math.min(x1, q.k1 * STEP); if ((b - a) / (x1 - x0) * w < 13) continue;   // no room for the number
+    t.x.push((a + b) / 2); t.y.push((y0 + y1) / 2); t.text.push(String(q.g));
+  }
+  return t;
+}
+function gearLanes(ya, x0, x1, gd) {
+  const rect = (list, y0, y1, fill, line) => { const x = [], y = []; for (const q of list) { const a = q.k0 * STEP, b = q.k1 * STEP; x.push(a, b, b, a, a, null); y.push(y0, y0, y1, y1, y0, null); } return {x, y, yaxis: ya, mode: 'lines', fill: 'toself', fillcolor: fill, line: {color: line, width: 1}, hoverinfo: 'skip'}; };
+  const diff = [], ga = gearSer(A), gb = gearSer(B);
+  if (!SAMEPAIR() && sameCar()) {
+    for (let k = 0; k < Math.min(ga.length, gb.length); k++) if (ga[k] > 0 && gb[k] > 0 && ga[k] !== gb[k]) { const q = diff[diff.length - 1]; if (q && q.k1 === k) q.k1 = k + 1; else diff.push({k0: k, k1: k + 1}); }
+  }
+  const big = diff.filter(q => (q.k1 - q.k0) * STEP >= 8), out = [Object.assign(gearText(x0, x1, gd), {yaxis: ya, mode: 'text', textfont: {size: 12, color: '#fff'}, hoverinfo: 'skip'})];
+  for (const [i, y0, y1, c] of gearLaneList()) { out.push(rect(gearBlocks(i), y0, y1, c + '.20)', '#0a0c10')); if (big.length) out.push(rect(big, y0, y1, c + '.55)', 'rgba(0,0,0,0)')); }
+  return out;
 }
 let ROWSNOW = [], SHAPEBASE = 0;
 reg('traces', 'driver', gd => {
@@ -1974,7 +2051,7 @@ reg('traces', 'driver', gd => {
     const h = use * r.h / tot, yk = i ? 'yaxis' + (i + 1) : 'yaxis';
     lay[yk] = Object.assign({domain: [yTop - h, yTop], title: ttl(r.label, 8), fixedrange: true, nticks: 4}, AX, {zeroline: ZERO.has(r.key), zerolinecolor: '#3a414d'});
     const yr = yRangeRow(r, x0, x1); if (yr) lay[yk].range = yr;
-    if (r.key === 'gear') lay[yk].dtick = 1;
+    if (r.key === 'gear') Object.assign(lay[yk], {tickmode: 'array', tickvals: SAMEPAIR() ? [1.55] : [1.55, .45], ticktext: ['You', esc(gearWho())], showgrid: false});
     yTop -= h + gap;
   });
   lay.xaxis = Object.assign({}, AX, {anchor: 'y' + (rows.length > 1 ? rows.length : ''), range: [x0, x1], title: ttl('Distance (m)', 4), fixedrange: MOBILE});
@@ -2001,8 +2078,9 @@ reg('traces', 'driver', gd => {
       tr.push({x: dist, y: dv.delta, yaxis: ya, mode: 'lines', line: {color: '#ff6b78', width: 1.6}, hoverinfo: 'skip'});
     } else if (r.key === 'off') tr.push({x: dist, y: dv.off, yaxis: ya, mode: 'lines', line: {color: '#b9a3ff', width: 1.4}, connectgaps: false, hoverinfo: 'skip'});
     else {
-      if (NOREF && !r.get) for (const i of CLEANI) if (i !== A && i !== B && S[i][r.key]) tr.push({x: dist, y: S[i][r.key], yaxis: ya, mode: 'lines', line: {color: 'rgba(150,158,172,.30)', width: 1, shape: r.key === 'gear' ? 'hv' : 'linear'}, hoverinfo: 'skip'});   // All my laps: every other clean lap, faint
-      tr.push(...pairLines(ss, ya, r.key === 'gear' || r.step ? 'hv' : 'linear'));
+      if (r.key === 'gear') { GEARTX = tr.length; tr.push(...gearLanes(ya, x0, x1, gd)); return; }
+      if (NOREF && !r.get) for (const i of CLEANI) if (i !== A && i !== B && S[i][r.key]) tr.push({x: dist, y: S[i][r.key], yaxis: ya, mode: 'lines', line: {color: 'rgba(150,158,172,.30)', width: 1}, hoverinfo: 'skip'});   // All my laps: every other clean lap, faint
+      tr.push(...pairLines(ss, ya, r.step ? 'hv' : 'linear'));
     }
   });
   for (const [, i, col] of (showEv ? [['you', A, CA], ['ref', B, CB]] : [])) {   // lock/spin events + settings changes on the speed row (Events toggle, off by default)
@@ -2013,7 +2091,8 @@ reg('traces', 'driver', gd => {
   const shs = shiftsOf(A);
   if (shs.length && (gi >= 0 || ri >= 0)) {   // upshift ▲ / downshift ▼ on the gear and RPM rows; amber = early upshift, red = late / over-rev
     const cls = shs.map(shiftClass), mkS = (idx, yf) => ({x: shs.map(q => q.m), y: shs.map(yf), yaxis: idx ? 'y' + (idx + 1) : 'y', mode: 'markers', marker: {symbol: shs.map(q => q.to > q.from ? 'triangle-up' : 'triangle-down'), size: 7, color: cls.map(c => c === 'early' ? WARN : c === 'late' ? LOSS : 'rgba(232,234,239,.8)'), line: {color: '#0a0c10', width: 1}}, hoverinfo: 'skip'});
-    if (gi >= 0) tr.push(mkS(gi, q => q.to)); if (ri >= 0) tr.push(mkS(ri, q => q.rpm));
+    if (gi >= 0 && !gearNorm()) { const t = mkS(gi, (q, j) => cls[j] ? 2.15 : null); tr.push(t); }   // gear lanes: only shifts that were early or late
+    if (ri >= 0) tr.push(mkS(ri, q => q.rpm));
   }
   P('traces', tr, lay);
 }, {cur: true,
@@ -2035,6 +2114,7 @@ reg('traces', 'driver', gd => {
     const x0 = xRange ? xRange[0] : 0, x1 = xRange ? xRange[1] : L, u = {'xaxis.range': [x0, x1]};
     ROWSNOW.forEach((r, i) => { const yr = yRangeRow(r, x0, x1); if (yr) u[(i ? 'yaxis' + (i + 1) : 'yaxis') + '.range'] = yr; });
     Plotly.relayout(gd, u);
+    if (GEARTX >= 0) { const t = gearText(x0, x1, gd); Plotly.restyle(gd, {x: [t.x], y: [t.y], text: [t.text]}, [GEARTX]); }
   },
   onCorner(gd) {
     if (!gd._fullLayout || !NC) return;
@@ -2178,7 +2258,7 @@ function cornerTableHTML(ci, m) {
   if (yb || rb) rows.push(['Speed at brake', a.v[PA.kb], b.v[PB.kb], a.v[PA.kb] - b.v[PB.kb], ' km/h', true, 1, T && T.entry_kmh != null ? T.entry_kmh.toFixed(0) + ' km/h' : '']);
   if (yb || rb) rows.push(['Peak brake', mx(a.brk, PA.kb, PA.ka), noPedals(B) ? '–' : mx(b.brk, PB.kb, PB.ka), null, ' %', true, 0, '']);
   rows.push(['Apex (min speed)', a.v[PA.ka], b.v[PB.ka], a.v[PA.ka] - b.v[PB.ka], ' km/h', true, 1, T && T.apex_kmh != null ? T.apex_kmh.toFixed(1) + ' km/h' : '']);
-  rows.push(['Gear at apex', PA.gear == null ? '–' : '' + PA.gear, PB.gear == null ? '–' : '' + PB.gear, PA.gear != null && PB.gear != null ? PA.gear - PB.gear : null, '', null, 0, T && T.gear != null ? 'gear ' + T.gear : '']);
+  rows.push(['Gear at apex', ordinal(PA.gear), ordinal(PB.gear), PA.gear != null && PB.gear != null ? PA.gear - PB.gear : null, '', null, 0, T && T.gear != null ? 'gear ' + T.gear : '']);
   rows.push(['Apex position', Math.round(PA.ka * STEP) + ' m', Math.round(PB.ka * STEP) + ' m', (PA.ka - PB.ka) * STEP, ' m', null, 0, '']);
   rows.push(['Apex → full throttle', m.thrA, m.thrB == null ? '–' : m.thrB, m.thrB == null ? null : m.thrA - m.thrB, ' s', false, 2, T && T.thr_after_apex_s != null ? T.thr_after_apex_s.toFixed(2) + ' s' : '']);
   rows.push(['Exit (apex +100 m)', v100(a, PA), v100(b, PB), v100(a, PA) - v100(b, PB), ' km/h', true, 1, T && T.exit_kmh != null ? T.exit_kmh.toFixed(0) + ' km/h' : '']);
@@ -2188,6 +2268,7 @@ function cornerTableHTML(ci, m) {
     let cls = '', txt = '';
     if (d !== null) { txt = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(dp) + u; if (hb !== null && Math.abs(d) > 1e-6) cls = ((d > 0) === hb) ? 'cg' : 'cl'; }
     if (txt && cls) txt += cls === 'cg' ? ' better' : ' worse';   // gain / loss never by colour alone
+    if (nm === 'Gear at apex' && d !== null) txt = d ? `${Math.abs(d)} ${d > 0 ? 'higher' : 'lower'}` : 'same';
     if (nm.startsWith('Brake point') && d) { txt = 'you brake ' + Math.abs(d).toFixed(0) + ' m ' + (d < 0 ? 'earlier' : 'later'); cls = d < 0 ? 'cl' : 'cg'; }
     return `<tr${CT_ESS.includes(nm) ? '' : ' class="dx"'}><td>${nm}</td><td class="cy">${f(x, dp, u)}</td><td class="cr">${f(y, dp, u)}</td><td class="${cls}">${txt || '<span class="dim">–</span>'}</td>${T ? `<td class="cb">${tgt || ''}</td>` : ''}</tr>`;
   };
@@ -3513,9 +3594,15 @@ function tqAllHTML() {
 }
 function tqGearHTML() {
   const a = tqOf(A, selC), b = tqOf(B, selC), hst = gearHistory(selC);
-  let h = `<h3 class="sm tqh">${esc(C[selC].label)} · gear at the apex</h3><div class="cond"><span>This lap / ref</span><b><span class="cy">${a && a.gear != null ? ordinal(a.gear) : '–'}</span> / <span class="cr">${b && b.gear != null ? ordinal(b.gear) : '–'}</span></b><span>Apex to full throttle</span><b><span class="cy">${a && a.full_m != null ? a.full_m + ' m' : '–'}</span> / <span class="cr">${b && b.full_m != null ? b.full_m + ' m' : '–'}</span></b></div>`;
+  const m = DV.cm[selC], at = gearAtK, nm = gearNorm(), ex = P => Math.min(DV.n - 1, P.ka + Math.round(100 / STEP));
+  const who = gearWho(), w = who === 'Ref' ? 'The reference' : esc(who), row = (l, x, y, d) => `<tr><td class="l">${l}</td><td class="cy">${x}</td><td class="cr">${y}</td><td>${d}</td></tr>`;
+  const gr = (l, x, y) => row(l, ordinal(x), ordinal(y), x == null || y == null ? '–' : x === y ? '<span class="dim">same</span>' : `<b>you ${Math.abs(x - y)} ${x > y ? 'higher' : 'lower'}</b>`);
+  const ga = at(A, m.PA.ka), gb = at(B, m.PB.ka), fa = a && a.full_m, fb = b && b.full_m;
+  let h = `<h3 class="sm tqh">${esc(C[selC].label)} · gears through the corner · ${nm ? 'normal lap' : 'this lap'}</h3>` + (ga == null || gb == null || SAMEPAIR() ? '' : `<p style="margin:0 0 8px">${ga === gb ? `Same gear at the apex: <b>${ordinal(ga)}</b>.` : `${w} takes this corner in <b>${ordinal(gb)}</b>, you in <b>${ordinal(ga)}</b>.`}</p>`) +
+    `<table class="tbl"><thead><tr><th class="l">Where</th><th>You</th><th>${esc(who)}</th><th>Difference</th></tr></thead><tbody>` + gr('Brake point', at(A, m.PA.kb), at(B, m.PB.kb)) + gr('Apex', ga, gb) + gr('100 m after the apex', at(A, ex(m.PA)), at(B, ex(m.PB))) +
+    row('Full throttle after the apex', fa == null ? '–' : fa + ' m', fb == null ? '–' : fb + ' m', fa == null || fb == null ? '–' : fa === fb ? '<span class="dim">same</span>' : `you ${Math.abs(fa - fb)} m ${fa > fb ? 'later' : 'sooner'}`) + '</tbody></table>' + `<div class="hint">${nm ? `Normal lap = the typical (median) gear over all clean laps (you ${normGear(A).n}${SAMEPAIR() ? '' : `, ${esc(who)} ${normGear(B).n}`}). Full throttle is from the two laps chosen at the top.` : `Only the two laps chosen at the top${GNORM ? ` (a normal lap needs ${GN_MIN} clean laps each of two different sessions, and a real lap as reference)` : ''}.`} Switch with "Gears" on the Driver sheet.</div>`;
   if (hst && hst.gears.length) {
-    h += `<table class="tbl" style="margin-top:8px"><thead><tr><th class="l">Gear · your clean laps, all sessions</th><th>Laps</th><th>Corner time, median</th><th>Apex to full throttle</th></tr></thead><tbody>` +
+    h += `<h3 class="sm tqh" style="margin-top:16px">What worked best for you here, all sessions</h3><table class="tbl"><thead><tr><th class="l">Your gear at the apex</th><th>Laps</th><th>Corner time, median</th><th>Apex to full throttle</th></tr></thead><tbody>` +
       hst.gears.map(g => `<tr class="${hst.best && hst.best.gear === g.gear ? 'hl' : ''}"><td class="l">${ordinal(g.gear)}</td><td>${g.laps}</td><td>${g.t.toFixed(2)} s</td><td>${g.full_m == null ? '–' : g.full_m + ' m'}</td></tr>`).join('') + '</tbody></table>';
     h += `<div class="hint">${hst.best ? `<b>${ordinal(hst.best.gear)}</b> is ${hst.best.gain_s.toFixed(2)} s faster here than ${ordinal(hst.best.vs)} (median corner time, brake point to the next brake point).` : hst.gears.length > 1 ? 'No gear is clearly faster yet (needs 2 clean laps per gear and 0.05 s).' : 'Only one gear used here so far.'} Medians mix sessions and pace: a hint, not a test.</div>`;
   } else h += '<div class="hint">No gear history for this corner yet.</div>';
