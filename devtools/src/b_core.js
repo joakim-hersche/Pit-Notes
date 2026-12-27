@@ -125,8 +125,9 @@ let DRV = '';   // driver filter of the pickers and the lap browser ('' = all dr
 const PICKS = (() => {
   const out = [], add = (k, label, tip, i) => { if (i != null && i >= 0) out.push({k, label, tip, i}); };
   const vi = (kind, drv) => refIdx.find(i => INFO[i].virtual && INFO[i].kind === kind && (drv == null || INFO[i].driver === drv) && INFO[i].car === M.car);
-  add('pb', 'My PB', 'Your fastest valid lap with this car', bestOf(r => r.driver === M.driver && r.car === M.car));
-  add('st', 'My optimal', 'Optimal · all-time: your best segment of every corner over all sessions with this car (virtual lap, not driven)', vi('alltime', M.driver));
+  const my = D.me && M.driver && !isMe(M.driver) ? firstName(M.driver) + '\'s' : 'My';   // a teammate's session: his name
+  add('pb', my + ' PB', 'Your fastest valid lap with this car', bestOf(r => r.driver === M.driver && r.car === M.car));
+  add('st', my + ' optimal', 'Optimal · all-time: your best segment of every corner over all sessions with this car (virtual lap, not driven)', vi('alltime', M.driver));
   add('so', 'Session optimal', 'Optimal · session: the best segment of every corner within this session only (virtual lap)', OPT_I);
   add('ult', 'Ultimate (car)', 'Ultimate · all drivers: the best segment of every corner by anyone in this car (virtual lap)', vi('ultimate'));
   for (const d of DRIVERS) if (d !== M.driver) add('pb:' + d, `${firstName(d)}'s PB`, `${d}'s fastest valid lap with this car (${M.car})`, bestOf(r => r.driver === d && r.car === M.car));

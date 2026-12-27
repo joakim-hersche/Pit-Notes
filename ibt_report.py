@@ -890,7 +890,8 @@ tr.day:hover td{background:none}
 #t:not(.grp) .dp{display:inline}.grp .dp{display:none}
 tr.gn td{border-bottom-color:transparent}
 tr.cont td{padding-top:0;padding-bottom:7px;color:var(--mut);font-size:var(--fl)}
-tr.cont .chip{color:var(--mut)}tr.cont td.lk a,tr.cont td:nth-child(2),tr.cont td:nth-child(3),tr.cont td:nth-child(4),tr.cont td.res{visibility:hidden}
+tr.cont .chip{color:var(--mut)}tr.cont td.lk a,tr.cont td:nth-child(2),tr.cont td:nth-child(3),tr.cont:not(.mix) td:nth-child(4),tr.cont td.res{visibility:hidden}
+tr.cont.mix td:nth-child(4){color:var(--fg)}
 td:first-child a{text-decoration:none}
 td.res{font-family:var(--num);font-weight:600}
 .pbw{color:var(--best);font:600 var(--fl) var(--lab);letter-spacing:.08em;margin-left:6px}
@@ -923,13 +924,16 @@ function load(){try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');ids.forEac
 /* day headings + event grouping (a qualifying joined to its race) only while sorted by date, newest first */
 window.f=function(){var q=$('q').value.toLowerCase().trim(),tr=$('fTrack').value,car=$('fCar').value,cl=$('fClass').value,ty=$('fType').value,fr=$('fFrom').value,to=$('fTo').value,em=$('fEmpty').checked,vis=[];
 rows.forEach(function(r){var d=r.dataset,m=(!q||d.s.indexOf(q)>=0)&&(!tr||d.track===tr)&&(!car||d.car===car)&&(!cl||d.cls===cl)&&(!ty||d.type===ty)&&(!fr||d.date>=fr)&&(!to||d.date<=to)&&(em||+d.valid>0),show=m&&!r.classList.contains('dh');
-r.style.display=show?'':'none';r.classList.remove('cont','gn');if(show)vis.push(r)});
+r.style.display=show?'':'none';r.classList.remove('cont','gn','mix');if(show)vis.push(r)});
 [].forEach.call(tb.querySelectorAll('tr.day'),function(h){h.remove()});
 var grp=sortK==='date'&&sortDir<0;$('t').classList.toggle('grp',grp);
 if(grp){var cur=null,head=null,n=0,prev=null;
 function close(){if(head){head.firstChild.innerHTML=head.dataset.dl+'<span>'+n+' session'+(n===1?'':'s')+'</span>'}}
 vis.forEach(function(r){if(r.dataset.date!==cur){close();cur=r.dataset.date;n=0;prev=null;head=document.createElement('tr');head.className='day';head.dataset.dl=r.dataset.dl;head.innerHTML='<td colspan=10></td>';tb.insertBefore(head,r)}
-n++;if(prev&&r.dataset.ev&&prev.dataset.ev===r.dataset.ev){r.classList.add('cont');prev.classList.add('gn')}prev=r});close()}
+n++;if(prev&&r.dataset.ev&&prev.dataset.ev===r.dataset.ev){r.classList.add('cont');prev.classList.add('gn')}prev=r});close();
+/* a team race: its stints have different drivers, so every row of the event names its driver */
+var dr={};vis.forEach(function(r){var k=r.dataset.ev;if(k)(dr[k]=dr[k]||{})[r.dataset.driver]=1});
+vis.forEach(function(r){var k=r.dataset.ev;if(k&&Object.keys(dr[k]).length>1)r.classList.add('mix')})}
 none.style.display=vis.length?'none':'';$('cnt').textContent='Showing '+vis.length+' of '+total;save()};
 function sortRows(){var num={valid:1,best:1,theo:1,result:1};
 rows.sort(function(a,b){var x=a.dataset['k'+sortK]||'',y=b.dataset['k'+sortK]||'';if(num[sortK]){x=+x||1e9;y=+y||1e9;return (x-y)*sortDir}return x<y?-sortDir:x>y?sortDir:0});
@@ -982,6 +986,14 @@ def pb_slugs(sessions: list[dict]) -> set:
     return out
 
 
+def _stint_laps(m: dict) -> str:
+    """Team race: which laps of the race this stint was."""
+    n = [lp["lap"] for lp in m.get("lap_list") or [] if lp.get("lap") is not None]
+    if not n or not m.get("team") or "race" not in str(m.get("session_type", "")).lower():
+        return ""
+    return f"<span class=sub>{f'laps {min(n)}–{max(n)}' if len(n) > 1 else f'lap {n[0]}'}</span>"
+
+
 def write_index(sessions: list[dict], out_dir: Path, h2h: dict | None = None, overviews: dict | None = None) -> Path:
     rows = []
     ev, pbs, ov = event_ids(sessions), pb_slugs(sessions), overviews or {}
@@ -1011,7 +1023,7 @@ def write_index(sessions: list[dict], out_dir: Path, h2h: dict | None = None, ov
             + _td("Track", f"{html.escape(m['track'])}<span class=sub>{html.escape(m['track_config'] or '')}</span>")
             + _td("Car", f"{html.escape(m['car'])}<span class=sub>{html.escape(m.get('car_class', ''))}</span>")
             + _td("Driver", html.escape(m.get("driver", "")) + (" <span class=me>me</span>" if ME_DRIVER and m.get("driver") == ME_DRIVER else ""))
-            + _td("Session", html.escape(m["session_type"]))
+            + _td("Session", html.escape(m["session_type"]) + _stint_laps(m))
             + _td("Result", f"{finish}<span class=sub>{('from P' + str(me['grid'])) if me.get('grid') else ''}</span>" if finish else "", "num res" + ("" if finish else " hm"))
             + _td("Valid laps", f"{m['laps_valid']}/{m['laps_total']}", "num hm")
             + _td("Best", f"<span class='chip {'best' if pb else 'you'}'>{_fmt_lap(m['best'])}</span>"

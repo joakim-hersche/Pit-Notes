@@ -437,6 +437,7 @@ function chipSub(i) {
 }
 function syncHeader() {
   const a = INFO[A], b = INFO[B], g = a.time - b.time, diff = !NOREF && a.car !== b.car;
+  $('cYw').textContent = D.me && a.driver && !isMe(a.driver) && a.driver !== 'All drivers' ? a.driver.toUpperCase() : 'YOU';   // a teammate's session: his name, not "you"
   $('cY').textContent = `${lapShort(A)} · ${fmt(a.time)}`; $('cYd').innerHTML = badge(a.driver); $('cYs').innerHTML = chipSub(A);
   $('cRl').textContent = 'COMPARED WITH · ' + tagOf(B); $('cRd').innerHTML = badge(b.driver);
   $('cR').textContent = `${lapShort(B)} · ${fmt(b.time)}`;
@@ -447,7 +448,7 @@ function syncHeader() {
   const dt = $('dT'); dt.textContent = SAMEPAIR() ? '–' : Math.abs(g) < 0.0005 ? '0.000 s' : sgn(g) + ' s'; $('dTl').textContent = SAMEPAIR() ? 'all my laps: no reference' : Math.abs(g) < 0.0005 ? 'same as the reference' : g > 0 ? 'you are slower than the reference' : 'you are faster than the reference'; dt.style.color = b.virtual || SAMEPAIR() ? 'var(--fg)' : g > 0.0005 ? 'var(--loss)' : g < -0.0005 ? 'var(--gain)' : 'var(--fg)';   // vs a virtual optimal you are always slower by construction: no alarm colour
   dt.parentElement.title = 'Your lap time minus the reference lap time: + = you are slower'; dt.title = b.virtual ? 'Gap to a virtual lap built from best corners: an optimistic target, usually about half of it is realistic' : '';
   const w = $('carwarn'); w.hidden = !diff && !REF_NOTE; w.textContent = diff ? `different car: steering/gears not comparable (${shortCar(a.car)} vs ${shortCar(b.car)})` : REF_NOTE;
-  $('chipA').title = 'You: ' + lapName(A) + (a.virtual ? '\n' + segSources(A) : '') + '\n(click to change)';
+  $('chipA').title = ($('cYw').textContent === 'YOU' ? 'You: ' : a.driver + ': ') + lapName(A) + (a.virtual ? '\n' + segSources(A) : '') + '\n(click to change)';
   $('chipB').title = 'Reference: ' + lapName(B) + (b.virtual ? '\n' + segSources(B) : '') + '\n(click to change · R cycles the quick picks)';
   const sb = $('stbtn'); if (sb) { const v = a.virtual || b.virtual; sb.hidden = !v; if (v) sb.title = 'Where the segments of this virtual lap come from'; if (!v) $('stpop').hidden = true; const sl = $('stleg'); if (sl) sl.hidden = !v; }
 }

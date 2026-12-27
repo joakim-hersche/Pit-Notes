@@ -316,6 +316,7 @@ header>.brand{min-width:0;max-width:200px}header>.brand b,header>.brand span{whi
 header>.chipw{min-width:0;max-width:250px;flex:0 1 auto}.chip,.chip>div{min-width:0}.chip b,.chip em{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip em{margin-left:0}
 header>.btn{font-size:11.5px}
 @media (max-width:1599px){header>.hmeta{display:none!important}}
+.chip small .who{all:unset}
 @media (max-width:1399px){.wideonly{display:none}header>*{padding:0 11px}header>.delta span{display:none}nav.top{gap:10px;font-size:12.5px}header>.brand{max-width:150px}}
 header>.hmeta{margin-left:0}.chip small{overflow:hidden;min-width:0}
 /* ultrawide (32:9): the four summary cards side by side */
@@ -565,7 +566,7 @@ body.nosame [data-mm="delta"],body.nosame #rs-delta{display:none!important}
 <div class="app" id="app">
 <header>
   <div class="brand"><b id="hTrack"></b><span id="hTrackSub"></span></div>
-  <div class="chipw"><button class="chip" id="chipA" type="button" aria-haspopup="listbox"><i style="background:var(--you)"></i><div><small>YOU <span id="cYd"></span></small><b id="cY"></b><em id="cYs"></em></div></button><div class="dd" id="ddA" hidden></div></div>
+  <div class="chipw"><button class="chip" id="chipA" type="button" aria-haspopup="listbox"><i style="background:var(--you)"></i><div><small><i class="who" id="cYw">YOU</i> <span id="cYd"></span></small><b id="cY"></b><em id="cYs"></em></div></button><div class="dd" id="ddA" hidden></div></div>
   <div class="chipw"><button class="chip" id="chipB" type="button" aria-haspopup="listbox"><i style="background:var(--ref)"></i><div><small><span id="cRl">COMPARED WITH</span> <span id="cRd"></span></small><b id="cR"></b><em id="cRs"></em></div></button><div class="dd" id="ddB" hidden></div></div>
   <div class="delta"><b id="dT"></b><span id="dTl">you vs reference</span></div>
   <span class="warnp" id="carwarn" hidden></span>

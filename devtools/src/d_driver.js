@@ -100,8 +100,8 @@ defSheet('driver', 'Driver', () =>
         : GNORM ? `A normal lap needs ${GN_MIN} clean laps each of two different sessions and a real lap as reference (not an optimal lap).` : 'Click for the gears of a normal lap: the typical (median) gear over all clean laps.';
     },
     syncAside() {
-      this.syncGearBtn();
       if (!this.built) return;
+      this.syncGearBtn();
       const bs = M.best_sectors || [], bestT = M.best;
       const scol = (v, s) => bs[s] == null || v == null ? '#2a303b' : Math.abs(v - bs[s]) < 1e-6 ? 'var(--best)' : (v - bs[s] < 0.25 ? 'var(--gain)' : 'var(--warn)');
       $('dlaps').innerHTML = LAPS.map((l, i) => `<div class="lap ${i === A ? 'you' : ''} ${i === B ? 'ref' : ''} ${l.valid ? '' : 'inv'}" data-i="${i}" title="Click: set You · R button or Shift-click: set Reference">
